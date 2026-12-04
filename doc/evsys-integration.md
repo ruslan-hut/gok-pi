@@ -1,5 +1,10 @@
 # EV Charger Integration (evsys)
 
+Two independent parts: the webhook below drives a battery from charging
+sessions; [site power](#site-power-for-the-evsys-load-balancer) lets the evsys
+load balancer read the site's power and the current 15-minute grid import.
+Both use the same `charger_token`.
+
 When a customer starts a charging session on an EV charger managed by
 [evsys](https://github.com/ruslan-hut/evsys), the linked battery switches to
 discharge so the car draws stored energy instead of grid power. When the session
@@ -141,6 +146,90 @@ validates that they exist, and a typo simply produces commands that go nowhere.
 - Telemetry carries `override_source` (`"charger"` or `"manual"`) per battery, so
   the UI shows why a battery is discharging.
 - Delivery state is visible on the evsys side in `db.webhook_outbox`.
+
+## Site power for the evsys load balancer
+
+`GET /api/site-power?agent_id=<id>&battery=<name>` gives evsys the site's power
+picture so it can budget its chargers against the grid contract. It is
+read-only, changes nothing on the agent and is independent of the webhook and of
+charger links.
+
+**Auth** is the webhook's: `Authorization: Token <charger_token>` (a bare
+secret is accepted too). With `charger_token` empty the endpoint does not exist
+(404), like the webhook. The open `/api/agents` is not a substitute: it has no
+auth and lists every site.
+
+| Status | When |
+|---|---|
+| 200 | Agent and battery known. Also when the agent is disconnected: last values, `fresh: false` |
+| 400 | `agent_id` or `battery` missing |
+| 401 | Token missing or wrong |
+| 404 | Token not configured; agent or battery unknown (not connected now, not seen since the server started, not in the agent's stored config) |
+| 405 | Not `GET` |
+
+```json
+{
+  "agent_id": "0ccc42b67c3cd0a4",
+  "battery": "ess",
+  "soc": 55.5,
+  "dischargeable_wh": 210000,
+  "battery_w": -8000,
+  "pv_w": 12000,
+  "grid_import_w": 45000,
+  "load_w": 49000,
+  "status": "Connected",
+  "measured_at": "2026-12-04T10:07:55Z",
+  "fresh": true,
+  "agent_connected": true,
+  "telemetry_stalled": false,
+  "quarter_start": "2026-12-04T10:00:00Z",
+  "grid_import_quarter_wh": 6012.5,
+  "quarter_coverage": 1,
+  "server_time": "2026-12-04T10:08:01.512Z"
+}
+```
+
+| Field | Meaning |
+|---|---|
+| `soc` | `rsoc` of the frame, % |
+| `dischargeable_wh` | `remaining_capacity_wh` (Huawei 40470): energy the battery can still give |
+| `battery_w` | `pac_total_w`: **+ discharging**, − charging |
+| `pv_w` | `production_w` |
+| `grid_import_w` | `−grid_feed_in_w`: **+ import**, − export |
+| `load_w` | `consumption_w` |
+| `status` | Battery status from the agent; anything but `Connected` means the values are a repeat of the last good reading |
+| `measured_at` | Time of the frame on the Pi, not of the request |
+| `fresh` | Agent connected, telemetry not stalled, `status` `Connected` (or empty from old agents), frame younger than 60 s |
+| `quarter_start` | Start of the current 15-minute window of the UTC clock (:00/:15/:30/:45), as the grid meter averages |
+| `grid_import_quarter_wh` | Import energy since `quarter_start`, export not netted off |
+| `quarter_coverage` | Share of the window elapsed so far that frames cover, 0…1 |
+| `server_time` | When the answer was built; the window ends at `quarter_start` + 15 min |
+
+The six measurements and `measured_at` are `null` when the server has no frame
+for the battery yet (agent in the config store but not seen since the server
+started). State is in memory: after a gok-cs restart the current window starts
+empty and `quarter_coverage` shows it.
+
+**How the window is integrated.** Every frame the agent sends (about every 10 s)
+holds its import power until the next frame, but for at most 30 s. Energy is the
+sum of power × held time inside the window, up to the request; the part of the
+window that no frame holds is a gap, and `quarter_coverage` = held time / time
+elapsed since `quarter_start`. So at 10 s frames coverage is 1; one missing
+frame does not lower it; a 2-minute silence in a 5-minute-old window gives
+~0.7. A frame whose battery status is not `Connected` ends the hold of the
+previous one. Frames are placed by their own timestamp, so telemetry the agent
+replays from its spool after a reconnect fills the gap it left; frames older
+than one already seen are ignored.
+
+To project the window, evsys can use
+`grid_import_quarter_wh + grid_import_w × (quarter_start + 15 min − server_time)`
+against the contract (99 kW × 0.25 h). With `quarter_coverage` well below 1 the
+real figure is higher than reported.
+
+```bash
+curl -H "Authorization: Token <GOK_CHARGER_TOKEN>" \
+  "http://localhost:8080/api/site-power?agent_id=<id>&battery=<name>"
+```
 
 ## Testing without evsys
 

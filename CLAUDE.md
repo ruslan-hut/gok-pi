@@ -65,6 +65,7 @@ Key packages:
 - `remote/server` - Control server WebSocket handlers, config store, UI serving
 - `remote/server/email` - Brevo-backed daily/weekly/monthly email reports built from session DB + price fetcher
 - `remote/server/chargers.go` + `charger_links.go` - evsys EV charger integration: webhook receiver, charger↔battery links, active session tracking
+- `remote/server/site_power.go` - `GET /api/site-power` for the evsys load balancer: latest frame per battery and grid import over the current 15-minute UTC window, webhook token, in memory
 - `metrics/observers` - Prometheus gauges and telemetry snapshots
 - `internal/netscan` - Two-stage IP sweep (TCP port check, then an injected probe) behind the battery-scan RPC; vendor-agnostic, see `doc/battery-scan.md`
 - `internal/sysinfo` - Host board health (SoC temperature, Raspberry Pi throttling flags) from sysfs; sent on every agent heartbeat and shown in the web UI, nil off a Pi
