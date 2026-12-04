@@ -77,6 +77,10 @@ type Server struct {
 	db        *sessiondb.Store
 	telemetry *telemetryRecorder
 
+	// sitePower keeps the latest frame and the 15-minute import per battery for
+	// GET /api/site-power (evsys load balancing). In memory only.
+	sitePower *sitePowerTracker
+
 	chargerLinks    *ChargerLinkStore
 	chargerSessions *chargerSessionStore
 
@@ -146,6 +150,7 @@ func New(cfg Config, log *slog.Logger) *Server {
 		sessions:    sessions,
 		priceLimits: priceLimitsStore,
 		db:          sessDB,
+		sitePower:   newSitePowerTracker(),
 
 		chargerLinks:    NewChargerLinkStore(chargerLinksPath),
 		chargerSessions: newChargerSessionStore(chargerSessionsPath),
@@ -267,6 +272,8 @@ func (s *Server) ListenAndServe(addr string) error {
 	// EV charger integration: evsys authenticates with its own webhook token,
 	// so this endpoint is outside the UI auth scheme entirely.
 	mux.HandleFunc("/api/webhooks/evsys", s.handleEVSysWebhook)
+	// Site power for the evsys load balancer: read-only, same token as the webhook.
+	mux.HandleFunc("/api/site-power", s.handleSitePower)
 	mux.HandleFunc("/api/charger-links", s.requireAuthForWrites(s.handleChargerLinks))
 	mux.HandleFunc("/api/charger-sessions", s.handleChargerSessions)
 
@@ -658,6 +665,7 @@ func (s *Server) sendCommand(agentID string, req CommandRequest) error {
 }
 
 func (s *Server) onTelemetry(agentID string, snapshot TelemetrySnapshot) {
+	s.sitePower.Observe(agentID, snapshot, time.Now())
 	if isFreshReading(snapshot) {
 		if s.sessions != nil {
 			s.sessions.OnTelemetry(agentID, snapshot)
