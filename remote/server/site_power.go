@@ -338,7 +338,10 @@ func (s *Server) sitePowerResponse(agentID, battery string, now time.Time) (Site
 
 	snap := view.latest
 	measuredAt := view.latestAt
-	resp.Soc = floatPtr(snap.RSOC)
+	// USOC, the value the agent's controller works with (it has no RSOC
+	// fallback either). Sonnen reports the two separately; the Huawei driver
+	// fills both from the same register.
+	resp.Soc = floatPtr(snap.USOC)
 	resp.DischargeableWh = floatPtr(snap.RemainingCapacityWh)
 	resp.BatteryW = floatPtr(snap.PacTotalW)
 	resp.PvW = floatPtr(snap.ProductionW)

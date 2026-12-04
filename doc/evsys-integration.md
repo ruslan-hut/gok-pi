@@ -191,7 +191,7 @@ auth and lists every site.
 
 | Field | Meaning |
 |---|---|
-| `soc` | `rsoc` of the frame, % |
+| `soc` | `usoc` of the frame, %: the usable SoC the agent's controller works with (Sonnen reports `rsoc` separately; the Huawei driver puts one value in both). No fallback to `rsoc` |
 | `dischargeable_wh` | `remaining_capacity_wh` (Huawei 40470): energy the battery can still give |
 | `battery_w` | `pac_total_w`: **+ discharging**, − charging |
 | `pv_w` | `production_w` |

@@ -385,8 +385,8 @@ func TestSitePowerValuesAndSigns(t *testing.T) {
 	agent.updateTelemetry(AgentTelemetry{Snapshot: TelemetrySnapshot{
 		Name:                "ess",
 		Status:              "Connected",
-		RSOC:                55.5,
-		USOC:                54,
+		RSOC:                57,
+		USOC:                55.5, // soc is USOC, not RSOC
 		RemainingCapacityWh: 210000,
 		PacTotalW:           -8000, // charging
 		ProductionW:         12000,
@@ -460,7 +460,7 @@ func TestSitePowerFresh(t *testing.T) {
 			now := time.Now().UTC()
 			snap := spFrame(now.Add(-tc.age), -20000)
 			snap.Status = tc.status
-			snap.RSOC = 70
+			snap.USOC = 70
 
 			if tc.connected {
 				agent := connectTestAgent(srv, "agent-1")
