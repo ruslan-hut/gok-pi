@@ -87,6 +87,7 @@ jobs:
           GOK_BREVO_SENDER_NAME: ${{ secrets.GOK_BREVO_SENDER_NAME }}
           GOK_BREVO_SENDER_EMAIL: ${{ secrets.GOK_BREVO_SENDER_EMAIL }}
           GOK_CHARGER_TOKEN: ${{ secrets.GOK_CHARGER_TOKEN }}
+          GOK_RECOMMENDATIONS: ${{ secrets.GOK_RECOMMENDATIONS }}
         run: |
           set -euo pipefail
           : "${CONTROL_ADDR:=:8080}"
@@ -127,6 +128,12 @@ jobs:
             echo "charger_token: $(quote "${GOK_CHARGER_TOKEN}")"
             echo 'charger_links: "/var/lib/gok-cs/charger-links.json"'
             echo 'charger_sessions: "/var/lib/gok-cs/charger-sessions.json"'
+            # Daily battery recommendations: the whole top-level
+            # 'recommendations:' block, site values kept out of the repo.
+            if [ -n "${GOK_RECOMMENDATIONS:-}" ]; then
+              echo ""
+              printf '%s\n' "${GOK_RECOMMENDATIONS}"
+            fi
           } > gok-cs-config.yml
 
       - name: Upload config to remote host

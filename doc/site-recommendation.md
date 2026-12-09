@@ -148,6 +148,9 @@ entry per agent and battery, disabled by default. An enabled entry is
 validated at startup: any error disables all recommendations and is logged.
 Real values (location, contract) go into the server's config only, never into
 the repository. Example with placeholders: `deploy/gok-cs.config.example`.
+The deploy workflow rewrites that file on every push: put the whole
+`recommendations:` block into the repository secret `GOK_RECOMMENDATIONS`, and
+the workflow appends it to the generated config.
 
 | Key | Default | Meaning |
 |---|---|---|
