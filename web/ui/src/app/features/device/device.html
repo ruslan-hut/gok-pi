@@ -1,0 +1,34 @@
+@if (ctx.agent(); as agent) {
+  <gk-page-header [title]="ctx.name()">
+    <gk-status-badges gkPageMeta [agent]="agent" [online]="ctx.online()" />
+    <div gkPageSub class="live">
+      <span>{{ 'device.lastContact' | translate }} <gk-time [value]="agent.last_seen" /></span>
+      @if (agent.last_telemetry_at) {
+        <span>{{ 'device.lastTelemetry' | translate }} <gk-time [value]="agent.last_telemetry_at" /></span>
+      }
+      @if (board(); as b) {
+        <span [matTooltip]="b.title">
+          {{ 'device.board' | translate }}
+          <gk-badge [status]="b.level">{{ b.text }}</gk-badge>
+          @if (b.past.length) {
+            <span class="muted">({{ 'device.sinceBoot' | translate: { list: b.past.join(', ') } }})</span>
+          }
+        </span>
+      }
+      <span class="muted">{{ agent.agent.hostname }} · {{ agent.agent.version }}</span>
+    </div>
+  </gk-page-header>
+
+  <nav class="tabs">
+    @for (tab of tabs; track tab.path) {
+      <a [routerLink]="tab.path" routerLinkActive="on">{{ tab.label | translate }}</a>
+    }
+  </nav>
+
+  <router-outlet />
+} @else {
+  <gk-empty icon="search_off" [title]="'device.notFound' | translate">
+    {{ 'device.notFoundText' | translate }}
+    <a routerLink="/overview">{{ 'device.toOverview' | translate }}</a>
+  </gk-empty>
+}

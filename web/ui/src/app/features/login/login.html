@@ -1,0 +1,24 @@
+<div class="wrap">
+  <form class="card" (ngSubmit)="submit()">
+    <img src="icon-192.png" alt="" width="48" height="48" />
+    <h1>{{ 'login.title' | translate }}</h1>
+    <p class="secondary">{{ 'login.subtitle' | translate }}</p>
+    <mat-form-field>
+      <mat-label>{{ 'login.username' | translate }}</mat-label>
+      <input matInput name="username" autocomplete="username" required [disabled]="loading()"
+        [ngModel]="username()" (ngModelChange)="username.set($event)" />
+    </mat-form-field>
+    <mat-form-field>
+      <mat-label>{{ 'login.password' | translate }}</mat-label>
+      <input matInput type="password" name="password" autocomplete="current-password" required
+        [disabled]="loading()" [ngModel]="password()" (ngModelChange)="password.set($event)" />
+    </mat-form-field>
+    @if (error(); as e) {
+      <div class="notice error">{{ e | translate }}</div>
+    }
+    <button matButton="filled" type="submit" [disabled]="loading()">
+      {{ (loading() ? 'login.signingIn' : 'login.signIn') | translate }}
+    </button>
+    <a matButton="text" routerLink="/overview">{{ 'login.continue' | translate }}</a>
+  </form>
+</div>

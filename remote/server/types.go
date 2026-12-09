@@ -26,7 +26,7 @@ const (
 // Config holds the control server configuration, typically populated from CLI flags or YAML.
 type Config struct {
 	SharedSecret  string               // If set, agents must present this secret to connect
-	UIStaticDir   string               // Path to React UI build output (web/ui/dist)
+	UIStaticDir   string               // Path to the web UI build output (web/ui/dist/gok-ui/browser)
 	AgentBinary   string               // Optional: explicit agent binary name in downloads dir
 	VersionFile   string               // Name of the VERSION manifest file (default: "VERSION")
 	ConfigStore   string               // Path to agent-configs.json persistence file

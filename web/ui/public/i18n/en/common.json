@@ -1,0 +1,100 @@
+{
+  "kit": {
+    "empty": "Nothing to show",
+    "previous": "Previous page",
+    "next": "Next page",
+    "range": "{from}–{to} of {total}",
+    "menu": "Menu",
+    "justNow": "just now",
+    "start": "Start",
+    "end": "End"
+  },
+  "nav": {
+    "overview": "Overview",
+    "sites": "Sites",
+    "electricity": "Electricity",
+    "sessions": "Sessions",
+    "settings": "Settings",
+    "monitor": "Monitor",
+    "config": "Configuration",
+    "service": "Service"
+  },
+  "shell": {
+    "live": "Live updates",
+    "reconnecting": "Reconnecting…",
+    "language": "Language",
+    "lightMode": "Switch to light mode",
+    "darkMode": "Switch to dark mode",
+    "login": "Sign in",
+    "logout": "Sign out",
+    "offline": "You are offline. Some features may be unavailable.",
+    "updateAvailable": "A new version is available.",
+    "updateNow": "Update now",
+    "readonly": "Read-only view. Sign in to send commands and change settings."
+  },
+  "login": {
+    "title": "GOK-Pi",
+    "subtitle": "Sign in to continue",
+    "username": "Username",
+    "password": "Password",
+    "signIn": "Sign in",
+    "signingIn": "Signing in…",
+    "continue": "Continue without signing in"
+  },
+  "auth": {
+    "invalid": "Invalid username or password",
+    "failed": "Sign-in failed"
+  },
+  "common": {
+    "dismiss": "Dismiss",
+    "cancel": "Cancel",
+    "save": "Save",
+    "saving": "Saving…",
+    "reset": "Discard changes",
+    "refresh": "Refresh",
+    "loading": "Loading…",
+    "add": "Add",
+    "remove": "Remove",
+    "edit": "Edit",
+    "close": "Close",
+    "yes": "Yes",
+    "no": "No",
+    "all": "All",
+    "enabled": "Enabled",
+    "disabled": "Disabled",
+    "none": "None",
+    "copy": "Copy",
+    "copied": "Copied"
+  },
+  "errors": {
+    "generic": "Something went wrong",
+    "loginRequired": "Sign in to do this.",
+    "network": "The server cannot be reached."
+  },
+  "agents": {
+    "disconnected": "{{name}} disconnected"
+  },
+  "status": {
+    "connected": "Connected",
+    "offline": "Offline",
+    "noTelemetry": "No telemetry",
+    "lastTelemetryAt": "Last telemetry {{time}}",
+    "noTelemetryOnConnection": "No telemetry received on this connection",
+    "backlog": "Backlog {{age}}",
+    "backlogPending": "{{count}} snapshots waiting to be delivered",
+    "backlogOldest": "oldest recorded {{age}} ago",
+    "backlogLastDelivery": "last delivery {{time}}",
+    "backlogFlushErrors": "{{count}} flush errors",
+    "backlogLastError": "last error: {{error}}"
+  },
+  "board": {
+    "underVoltage": "Under-voltage",
+    "throttled": "Throttled",
+    "freqCapped": "Frequency capped",
+    "softTempLimit": "Soft temperature limit",
+    "socTemp": "SoC temperature {{temp}}",
+    "now": "now: {{list}}",
+    "noThrottling": "no throttling now",
+    "sinceBoot": "since boot: {{list}}"
+  }
+}

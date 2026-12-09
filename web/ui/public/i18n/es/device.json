@@ -1,0 +1,19 @@
+{
+  "device": {
+    "lastContact": "Último contacto",
+    "lastTelemetry": "Última telemetría",
+    "board": "Placa",
+    "sinceBoot": "{{list}} desde el arranque",
+    "notFound": "Dispositivo no encontrado",
+    "notFoundText": "El dispositivo seleccionado ya no está disponible.",
+    "toOverview": "Ir al resumen",
+    "remoteChanged": "La configuración cambió en el servidor mientras editaba; su borrador no ha cambiado.",
+    "saved": "Configuración guardada",
+    "invalidJson": "El JSON de la configuración no es válido",
+    "loginToCommand": "Inicie sesión para enviar órdenes.",
+    "commandSent": "Orden {{command}} enviada a {{target}}",
+    "unsavedTitle": "Cambios sin guardar",
+    "unsavedMessage": "Hay cambios de configuración sin guardar. ¿Salir y descartarlos?",
+    "discard": "Descartar"
+  }
+}

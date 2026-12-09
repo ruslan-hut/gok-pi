@@ -1,0 +1,71 @@
+<ng-template #navList let-items let-level="level">
+  <ul [class]="'lvl' + level">
+    @for (item of items; track item.id) {
+      <li>
+        @if (item.link) {
+          <a
+            class="item"
+            [routerLink]="item.link"
+            routerLinkActive="active"
+            [routerLinkActiveOptions]="{ exact: !!item.exact }"
+            [attr.aria-current]="null"
+          >
+            @if (item.icon) {
+              <gk-icon [name]="item.icon" [size]="20" />
+            }
+            <span class="label">{{ item.label }}</span>
+            @if (item.hint) {
+              <span class="hint">{{ item.hint }}</span>
+            }
+            @if (item.dot) {
+              <span class="dot" [class]="'dot ' + item.dot"></span>
+            }
+          </a>
+        } @else {
+          <div class="group">{{ item.label }}</div>
+        }
+        @if (item.children?.length && (item.expanded || !item.link)) {
+          <ng-container *ngTemplateOutlet="navList; context: { $implicit: item.children, level: level + 1 }" />
+        }
+      </li>
+    }
+  </ul>
+</ng-template>
+
+<mat-sidenav-container class="container" autosize>
+  <mat-sidenav
+    class="nav"
+    [mode]="mobile() ? 'over' : 'side'"
+    [opened]="!mobile() || open()"
+    (closedStart)="open.set(false)"
+    [fixedInViewport]="mobile()"
+  >
+    <div class="nav-inner">
+      <a class="brand" [routerLink]="brandLink()">
+        @if (brandIcon()) {
+          <img [src]="brandIcon()" alt="" width="28" height="28" />
+        }
+        <span>{{ brand() }}</span>
+      </a>
+      <nav class="menu">
+        <ng-container *ngTemplateOutlet="navList; context: { $implicit: items(), level: 0 }" />
+      </nav>
+      <div class="footer"><ng-content select="[gkShellFooter]" /></div>
+    </div>
+  </mat-sidenav>
+
+  <mat-sidenav-content class="main">
+    @if (mobile()) {
+      <div class="bar">
+        <button type="button" class="menu-btn" (click)="open.set(true)" [attr.aria-label]="labels().menu">
+          <gk-icon name="menu" [size]="24" />
+        </button>
+        <a class="brand small" [routerLink]="brandLink()">{{ brand() }}</a>
+        <ng-content select="[gkShellBar]" />
+      </div>
+    }
+    <main class="content">
+      <ng-content />
+    </main>
+  </mat-sidenav-content>
+</mat-sidenav-container>

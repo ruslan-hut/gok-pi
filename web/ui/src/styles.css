@@ -1,0 +1,612 @@
+@import '@angular/material/prebuilt-themes/azure-blue.css';
+
+@import '@fontsource/fira-sans/latin-400.css';
+@import '@fontsource/fira-sans/latin-ext-400.css';
+@import '@fontsource/fira-sans/latin-500.css';
+@import '@fontsource/fira-sans/latin-ext-500.css';
+@import '@fontsource/fira-sans/latin-600.css';
+@import '@fontsource/fira-sans/latin-ext-600.css';
+@import '@fontsource/fira-sans-condensed/latin-500.css';
+@import '@fontsource/fira-sans-condensed/latin-ext-500.css';
+@import '@fontsource/fira-sans-condensed/latin-600.css';
+@import '@fontsource/fira-mono/latin-400.css';
+@import '@fontsource/fira-mono/latin-500.css';
+
+/* ===========================================
+   Design tokens. Light is the default; .dark-theme on <html> swaps colors
+   only — spacing, type and radii are shared.
+   =========================================== */
+:root {
+  color-scheme: light;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+
+  --radius-sm: 4px;
+  --radius: 8px;
+  --radius-pill: 999px;
+
+  --font-sans: 'Fira Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-condensed: 'Fira Sans Condensed', 'Fira Sans', system-ui, sans-serif;
+  --font-mono: 'Fira Mono', ui-monospace, 'SF Mono', Menlo, monospace;
+
+  --text-xs: 11px;
+  --text-sm: 12px;
+  --text-md: 13px;
+  --text-base: 14px;
+  --text-lg: 16px;
+  --text-xl: 18px;
+  --text-2xl: 22px;
+  --text-3xl: 28px;
+
+  --weight-regular: 400;
+  --weight-medium: 500;
+  --weight-semibold: 600;
+
+  --leading-tight: 1.25;
+  --leading-base: 1.45;
+
+  --sidenav-width: 248px;
+  --content-max: 1680px;
+  --row-height: 40px;
+  --row-height-compact: 32px;
+
+  /* Surfaces */
+  --color-bg: #f4f6f9;
+  --color-surface: #ffffff;
+  --color-surface-muted: #f8fafc;
+  --color-hover: #eef1f5;
+  --color-selected: #e6ecf5;
+  --color-border: #dde2ea;
+  --color-border-strong: #c7cfdb;
+
+  /* Text */
+  --color-text: #0f172a;
+  --color-text-secondary: #475569;
+  --color-text-muted: #64748b;
+
+  /* Brand */
+  --color-primary: #1d4ed8;
+  --color-on-primary: #ffffff;
+  --color-primary-soft: #e0e9fd;
+  --color-focus: rgba(29, 78, 216, 0.35);
+
+  /* Status palette: one set for every badge in both systems */
+  --status-ok: #15803d;
+  --status-ok-bg: #dcfce7;
+  --status-active: #1d4ed8;
+  --status-active-bg: #dbeafe;
+  --status-warning: #b45309;
+  --status-warning-bg: #fef3c7;
+  --status-fault: #b91c1c;
+  --status-fault-bg: #fee2e2;
+  --status-offline: #64748b;
+  --status-offline-bg: #eef1f5;
+
+  /* Energy semantics: the same meaning wherever a flow is drawn */
+  --energy-charge: #16a34a;
+  --energy-discharge: #ea580c;
+  --energy-grid: #2563eb;
+  --energy-pv: #ca8a04;
+  --energy-load: #7c3aed;
+  --energy-soc: #0f766e;
+
+  --color-inverse-surface: #1e293b;
+  --color-inverse-text: #f1f5f9;
+}
+
+.dark-theme {
+  color-scheme: dark;
+
+  --color-bg: #0d1117;
+  --color-surface: #151b23;
+  --color-surface-muted: #11161d;
+  --color-hover: #1c2430;
+  --color-selected: #1f2a3a;
+  --color-border: #262f3b;
+  --color-border-strong: #364152;
+
+  --color-text: #e6eaf0;
+  --color-text-secondary: #a3adbb;
+  --color-text-muted: #7d8898;
+
+  --color-primary: #6ea0ff;
+  --color-on-primary: #0b1220;
+  --color-primary-soft: #1a2a47;
+  --color-focus: rgba(110, 160, 255, 0.4);
+
+  --status-ok: #4ade80;
+  --status-ok-bg: #0f2c1b;
+  --status-active: #7aa7ff;
+  --status-active-bg: #172744;
+  --status-warning: #fbbf24;
+  --status-warning-bg: #33260a;
+  --status-fault: #f87171;
+  --status-fault-bg: #3a1414;
+  --status-offline: #8b95a5;
+  --status-offline-bg: #1c2430;
+
+  --energy-charge: #4ade80;
+  --energy-discharge: #fb923c;
+  --energy-grid: #60a5fa;
+  --energy-pv: #facc15;
+  --energy-load: #a78bfa;
+  --energy-soc: #2dd4bf;
+
+  --color-inverse-surface: #e6eaf0;
+  --color-inverse-text: #0d1117;
+}
+
+/* ===========================================
+   Material system-token bridge (same scheme as evsys-front): every Material
+   component takes the palette, type and radii above.
+   =========================================== */
+:root {
+  --mat-sys-primary: var(--color-primary);
+  --mat-sys-on-primary: var(--color-on-primary);
+  --mat-sys-primary-container: var(--color-primary-soft);
+  --mat-sys-on-primary-container: var(--color-primary);
+  --mat-sys-inverse-primary: var(--color-primary-soft);
+  --mat-sys-surface-tint: transparent;
+
+  --mat-sys-secondary: var(--color-text-secondary);
+  --mat-sys-on-secondary: var(--color-surface);
+  --mat-sys-secondary-container: var(--color-selected);
+  --mat-sys-on-secondary-container: var(--color-text);
+
+  --mat-sys-tertiary: var(--color-primary);
+  --mat-sys-on-tertiary: var(--color-on-primary);
+  --mat-sys-tertiary-container: var(--color-primary-soft);
+  --mat-sys-on-tertiary-container: var(--color-primary);
+
+  --mat-sys-error: var(--status-fault);
+  --mat-sys-on-error: #ffffff;
+  --mat-sys-error-container: var(--status-fault-bg);
+  --mat-sys-on-error-container: var(--status-fault);
+
+  --mat-sys-background: var(--color-bg);
+  --mat-sys-on-background: var(--color-text);
+  --mat-sys-surface: var(--color-surface);
+  --mat-sys-on-surface: var(--color-text);
+  --mat-sys-on-surface-variant: var(--color-text-secondary);
+  --mat-sys-surface-variant: var(--color-surface-muted);
+  --mat-sys-surface-bright: var(--color-surface);
+  --mat-sys-surface-dim: var(--color-bg);
+  --mat-sys-surface-container-lowest: var(--color-surface);
+  --mat-sys-surface-container-low: var(--color-surface);
+  --mat-sys-surface-container: var(--color-surface);
+  --mat-sys-surface-container-high: var(--color-surface);
+  --mat-sys-surface-container-highest: var(--color-hover);
+  --mat-sys-inverse-surface: var(--color-inverse-surface);
+  --mat-sys-inverse-on-surface: var(--color-inverse-text);
+
+  --mat-sys-outline: var(--color-border-strong);
+  --mat-sys-outline-variant: var(--color-border);
+
+  --mat-sys-level0: none;
+  --mat-sys-level1: none;
+  --mat-sys-level2: 0 4px 16px rgba(15, 23, 42, 0.12);
+  --mat-sys-level3: 0 4px 16px rgba(15, 23, 42, 0.12);
+  --mat-sys-level4: 0 4px 16px rgba(15, 23, 42, 0.12);
+  --mat-sys-level5: 0 4px 16px rgba(15, 23, 42, 0.12);
+
+  --mat-sys-corner-none: 0;
+  --mat-sys-corner-extra-small: var(--radius-sm);
+  --mat-sys-corner-extra-small-top: var(--radius-sm) var(--radius-sm) 0 0;
+  --mat-sys-corner-small: var(--radius-sm);
+  --mat-sys-corner-medium: var(--radius);
+  --mat-sys-corner-large: var(--radius);
+  --mat-sys-corner-large-top: var(--radius) var(--radius) 0 0;
+  --mat-sys-corner-large-start: var(--radius) 0 0 var(--radius);
+  --mat-sys-corner-large-end: 0 var(--radius) var(--radius) 0;
+  --mat-sys-corner-extra-large: var(--radius);
+  --mat-sys-corner-extra-large-top: var(--radius) var(--radius) 0 0;
+  --mat-sys-corner-full: var(--radius);
+
+  --mat-sys-body-large: var(--weight-regular) var(--text-base) / var(--leading-base) var(--font-sans);
+  --mat-sys-body-large-font: var(--font-sans);
+  --mat-sys-body-large-size: var(--text-base);
+  --mat-sys-body-large-line-height: var(--leading-base);
+  --mat-sys-body-large-weight: var(--weight-regular);
+  --mat-sys-body-large-tracking: 0;
+  --mat-sys-body-medium: var(--weight-regular) var(--text-md) / var(--leading-base) var(--font-sans);
+  --mat-sys-body-medium-font: var(--font-sans);
+  --mat-sys-body-medium-size: var(--text-md);
+  --mat-sys-body-medium-line-height: var(--leading-base);
+  --mat-sys-body-medium-weight: var(--weight-regular);
+  --mat-sys-body-medium-tracking: 0;
+  --mat-sys-body-small: var(--weight-regular) var(--text-sm) / var(--leading-base) var(--font-sans);
+  --mat-sys-body-small-font: var(--font-sans);
+  --mat-sys-body-small-size: var(--text-sm);
+  --mat-sys-body-small-line-height: var(--leading-base);
+  --mat-sys-body-small-weight: var(--weight-regular);
+  --mat-sys-body-small-tracking: 0;
+
+  --mat-sys-label-large: var(--weight-medium) var(--text-base) / var(--leading-tight) var(--font-condensed);
+  --mat-sys-label-large-font: var(--font-condensed);
+  --mat-sys-label-large-size: var(--text-base);
+  --mat-sys-label-large-line-height: var(--leading-tight);
+  --mat-sys-label-large-weight: var(--weight-medium);
+  --mat-sys-label-large-weight-prominent: var(--weight-semibold);
+  --mat-sys-label-large-tracking: 0;
+  --mat-sys-label-medium: var(--weight-medium) var(--text-sm) / var(--leading-tight) var(--font-sans);
+  --mat-sys-label-medium-font: var(--font-sans);
+  --mat-sys-label-medium-size: var(--text-sm);
+  --mat-sys-label-medium-line-height: var(--leading-tight);
+  --mat-sys-label-medium-weight: var(--weight-medium);
+  --mat-sys-label-medium-weight-prominent: var(--weight-semibold);
+  --mat-sys-label-medium-tracking: 0;
+  --mat-sys-label-small: var(--weight-medium) var(--text-xs) / var(--leading-tight) var(--font-sans);
+  --mat-sys-label-small-font: var(--font-sans);
+  --mat-sys-label-small-size: var(--text-xs);
+  --mat-sys-label-small-line-height: var(--leading-tight);
+  --mat-sys-label-small-weight: var(--weight-medium);
+  --mat-sys-label-small-tracking: 0;
+
+  --mat-sys-title-large: var(--weight-semibold) var(--text-xl) / var(--leading-tight) var(--font-sans);
+  --mat-sys-title-large-font: var(--font-sans);
+  --mat-sys-title-large-size: var(--text-xl);
+  --mat-sys-title-large-line-height: var(--leading-tight);
+  --mat-sys-title-large-weight: var(--weight-semibold);
+  --mat-sys-title-large-tracking: 0;
+  --mat-sys-title-medium: var(--weight-semibold) var(--text-lg) / var(--leading-tight) var(--font-sans);
+  --mat-sys-title-medium-font: var(--font-sans);
+  --mat-sys-title-medium-size: var(--text-lg);
+  --mat-sys-title-medium-line-height: var(--leading-tight);
+  --mat-sys-title-medium-weight: var(--weight-semibold);
+  --mat-sys-title-medium-tracking: 0;
+  --mat-sys-title-small: var(--weight-semibold) var(--text-base) / var(--leading-tight) var(--font-sans);
+  --mat-sys-title-small-font: var(--font-sans);
+  --mat-sys-title-small-size: var(--text-base);
+  --mat-sys-title-small-line-height: var(--leading-tight);
+  --mat-sys-title-small-weight: var(--weight-semibold);
+  --mat-sys-title-small-tracking: 0;
+  --mat-sys-headline-small: var(--weight-semibold) var(--text-2xl) / var(--leading-tight) var(--font-sans);
+  --mat-sys-headline-small-font: var(--font-sans);
+  --mat-sys-headline-small-size: var(--text-2xl);
+  --mat-sys-headline-small-line-height: var(--leading-tight);
+  --mat-sys-headline-small-weight: var(--weight-semibold);
+  --mat-sys-headline-small-tracking: 0;
+
+  /* Outline-only fields, dense */
+  --mat-form-field-container-height: 40px;
+  --mat-form-field-container-vertical-padding: 8px;
+  --mat-form-field-filled-with-label-container-padding-top: 8px;
+  --mat-form-field-filled-with-label-container-padding-bottom: 8px;
+  --mat-form-field-outlined-label-text-populated-size: var(--text-sm);
+  --mat-form-field-container-text-size: var(--text-base);
+  --mat-form-field-subscript-text-size: var(--text-xs);
+
+  --mat-button-filled-container-height: 36px;
+  --mat-button-outlined-container-height: 36px;
+  --mat-button-text-container-height: 36px;
+  --mat-button-tonal-container-height: 36px;
+  --mat-button-filled-container-shape: var(--radius-sm);
+  --mat-button-outlined-container-shape: var(--radius-sm);
+  --mat-button-text-container-shape: var(--radius-sm);
+  --mat-button-tonal-container-shape: var(--radius-sm);
+  --mat-button-outlined-outline-color: var(--color-border-strong);
+
+  --mat-tooltip-container-color: var(--color-inverse-surface);
+  --mat-tooltip-supporting-text-color: var(--color-inverse-text);
+  --mat-tooltip-supporting-text-size: var(--text-sm);
+  --mat-snack-bar-container-color: var(--color-inverse-surface);
+  --mat-snack-bar-supporting-text-color: var(--color-inverse-text);
+  --mat-snack-bar-button-color: var(--color-primary-soft);
+
+  --mat-sidenav-container-shape: 0;
+  --mat-sidenav-container-background-color: var(--color-bg);
+  --mat-sidenav-content-background-color: var(--color-bg);
+  --mat-sidenav-container-divider-color: var(--color-border);
+  --mat-sidenav-container-elevation-shadow: none;
+
+  --mat-dialog-container-shape: var(--radius);
+  --mat-select-panel-background-color: var(--color-surface);
+  --mat-menu-container-color: var(--color-surface);
+  --mat-autocomplete-background-color: var(--color-surface);
+  --mat-datepicker-calendar-container-background-color: var(--color-surface);
+  --mat-dialog-container-color: var(--color-surface);
+}
+
+/* ===========================================
+   Base
+   =========================================== */
+html,
+body {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: var(--text-base);
+  line-height: var(--leading-base);
+  color: var(--color-text);
+  background: var(--color-bg);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+h1,
+h2,
+h3,
+h4 {
+  margin: 0;
+  font-weight: var(--weight-semibold);
+  line-height: var(--leading-tight);
+}
+
+h1 {
+  font-size: var(--text-2xl);
+}
+
+h2 {
+  font-size: var(--text-lg);
+}
+
+h3 {
+  font-size: var(--text-base);
+}
+
+p {
+  margin: 0;
+}
+
+a {
+  color: var(--color-primary);
+  text-decoration: none;
+}
+
+a:hover {
+  text-decoration: underline;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+code,
+pre,
+.mono {
+  font-family: var(--font-mono);
+}
+
+/* Numeric values: tabular mono, the one place mono is used */
+.num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.muted {
+  color: var(--color-text-muted);
+}
+
+.secondary {
+  color: var(--color-text-secondary);
+}
+
+/* ===========================================
+   Surfaces
+   =========================================== */
+.card {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  padding: var(--space-4);
+  min-width: 0;
+}
+
+.card-flush {
+  padding: 0;
+  overflow: hidden;
+}
+
+.card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+  margin-bottom: var(--space-3);
+}
+
+.card-flush > .card-header {
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.card-title {
+  font-family: var(--font-condensed);
+  font-size: var(--text-lg);
+  font-weight: var(--weight-semibold);
+}
+
+.section-label {
+  font-family: var(--font-condensed);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--color-text-muted);
+}
+
+/* Label above a value, used for metric strips and key/value grids */
+.kv {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.kv > .k {
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+}
+
+.kv > .v {
+  font-family: var(--font-mono);
+  font-size: var(--text-lg);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.kv-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: var(--space-3) var(--space-4);
+}
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.spacer {
+  flex: 1;
+}
+
+/* Inline notice inside a card or page */
+.notice {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-border);
+  background: var(--color-surface-muted);
+  font-size: var(--text-md);
+}
+
+.notice.warning {
+  border-color: transparent;
+  background: var(--status-warning-bg);
+  color: var(--status-warning);
+}
+
+.notice.error {
+  border-color: transparent;
+  background: var(--status-fault-bg);
+  color: var(--status-fault);
+}
+
+.notice.ok {
+  border-color: transparent;
+  background: var(--status-ok-bg);
+  color: var(--status-ok);
+}
+
+/* ===========================================
+   Buttons — primary (matButton="filled"), secondary ("outlined"),
+   ghost ("text"), danger (add .danger)
+   =========================================== */
+.mat-mdc-button-base {
+  font-family: var(--font-condensed) !important;
+  letter-spacing: 0 !important;
+}
+
+.mat-mdc-button-base.danger {
+  --mat-button-filled-container-color: var(--status-fault);
+  --mat-button-filled-label-text-color: #ffffff;
+  --mat-button-outlined-label-text-color: var(--status-fault);
+  --mat-button-outlined-outline-color: var(--status-fault);
+  --mat-button-text-label-text-color: var(--status-fault);
+}
+
+.mat-mdc-button-base .gk-icon {
+  margin-right: 4px;
+}
+
+.mat-mdc-icon-button .gk-icon {
+  margin: 0;
+}
+
+/* Flags use mat-slide-toggle; keep its label in body type */
+.mat-mdc-slide-toggle .mdc-label {
+  font-size: var(--text-base);
+}
+
+/* ===========================================
+   Forms — outline fields only
+   =========================================== */
+.form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 0 var(--space-4);
+}
+
+.form-grid .span-all {
+  grid-column: 1 / -1;
+}
+
+.mat-mdc-form-field {
+  width: 100%;
+}
+
+.form-actions {
+  display: flex;
+  gap: var(--space-2);
+  justify-content: flex-end;
+  flex-wrap: wrap;
+}
+
+/* ===========================================
+   Plain tables (for small key/value lists that are not gk-table)
+   =========================================== */
+table.plain {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-md);
+}
+
+table.plain th,
+table.plain td {
+  text-align: left;
+  padding: 0 var(--space-3);
+  height: var(--row-height-compact);
+  border-bottom: 1px solid var(--color-border);
+  white-space: nowrap;
+}
+
+table.plain th {
+  font-weight: var(--weight-medium);
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+table.plain td.num,
+table.plain th.num {
+  text-align: right;
+}
+
+table.plain tr:last-child td {
+  border-bottom: none;
+}
+
+/* ===========================================
+   Material overrides kept global on purpose
+   =========================================== */
+.mat-mdc-tooltip {
+  white-space: pre-line;
+}
+
+.mat-mdc-snack-bar-container.error {
+  --mat-snack-bar-container-color: var(--status-fault);
+  --mat-snack-bar-supporting-text-color: #ffffff;
+  --mat-snack-bar-button-color: #ffffff;
+}

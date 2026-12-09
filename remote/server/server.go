@@ -298,8 +298,12 @@ func (s *Server) ListenAndServe(addr string) error {
 	mux.HandleFunc("/api/recommendation/sites", s.requireAuth(s.handleRecommendationSites))
 
 	if s.cfg.UIStaticDir != "" {
-		fs := http.FileServer(http.Dir(s.cfg.UIStaticDir))
-		mux.Handle("/app/", http.StripPrefix("/app/", fs))
+		// The UI is built with base href "/", which is where nginx serves it in
+		// production. The root mount gives the same behaviour when the server
+		// is reached directly; /app/ is kept for existing links and downloads.
+		ui := spaHandler(s.cfg.UIStaticDir)
+		mux.Handle("/app/", http.StripPrefix("/app", ui))
+		mux.Handle("/", ui)
 
 		downloadPath := filepath.Join(s.cfg.UIStaticDir, "downloads")
 		if info, err := os.Stat(downloadPath); err == nil && info.IsDir() {

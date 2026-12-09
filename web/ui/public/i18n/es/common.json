@@ -1,0 +1,100 @@
+{
+  "kit": {
+    "empty": "No hay nada que mostrar",
+    "previous": "Página anterior",
+    "next": "Página siguiente",
+    "range": "{from}–{to} de {total}",
+    "menu": "Menú",
+    "justNow": "ahora mismo",
+    "start": "Inicio",
+    "end": "Fin"
+  },
+  "nav": {
+    "overview": "Resumen",
+    "sites": "Instalaciones",
+    "electricity": "Electricidad",
+    "sessions": "Sesiones",
+    "settings": "Ajustes",
+    "monitor": "Monitorización",
+    "config": "Configuración",
+    "service": "Servicio"
+  },
+  "shell": {
+    "live": "Datos en directo",
+    "reconnecting": "Reconectando…",
+    "language": "Idioma",
+    "lightMode": "Cambiar a modo claro",
+    "darkMode": "Cambiar a modo oscuro",
+    "login": "Iniciar sesión",
+    "logout": "Cerrar sesión",
+    "offline": "Sin conexión. Algunas funciones pueden no estar disponibles.",
+    "updateAvailable": "Hay una nueva versión disponible.",
+    "updateNow": "Actualizar",
+    "readonly": "Solo lectura. Inicie sesión para enviar órdenes y cambiar ajustes."
+  },
+  "login": {
+    "title": "GOK-Pi",
+    "subtitle": "Inicie sesión para continuar",
+    "username": "Usuario",
+    "password": "Contraseña",
+    "signIn": "Entrar",
+    "signingIn": "Entrando…",
+    "continue": "Continuar sin iniciar sesión"
+  },
+  "auth": {
+    "invalid": "Usuario o contraseña incorrectos",
+    "failed": "No se pudo iniciar sesión"
+  },
+  "common": {
+    "dismiss": "Cerrar",
+    "cancel": "Cancelar",
+    "save": "Guardar",
+    "saving": "Guardando…",
+    "reset": "Descartar cambios",
+    "refresh": "Actualizar",
+    "loading": "Cargando…",
+    "add": "Añadir",
+    "remove": "Eliminar",
+    "edit": "Editar",
+    "close": "Cerrar",
+    "yes": "Sí",
+    "no": "No",
+    "all": "Todos",
+    "enabled": "Activado",
+    "disabled": "Desactivado",
+    "none": "Ninguno",
+    "copy": "Copiar",
+    "copied": "Copiado"
+  },
+  "errors": {
+    "generic": "Algo ha fallado",
+    "loginRequired": "Inicie sesión para hacer esto.",
+    "network": "No se puede contactar con el servidor."
+  },
+  "agents": {
+    "disconnected": "{{name}} desconectado"
+  },
+  "status": {
+    "connected": "Conectado",
+    "offline": "Sin conexión",
+    "noTelemetry": "Sin telemetría",
+    "lastTelemetryAt": "Última telemetría {{time}}",
+    "noTelemetryOnConnection": "No se ha recibido telemetría en esta conexión",
+    "backlog": "Pendiente {{age}}",
+    "backlogPending": "{{count}} lecturas pendientes de entrega",
+    "backlogOldest": "la más antigua registrada hace {{age}}",
+    "backlogLastDelivery": "última entrega {{time}}",
+    "backlogFlushErrors": "{{count}} errores de envío",
+    "backlogLastError": "último error: {{error}}"
+  },
+  "board": {
+    "underVoltage": "Subtensión",
+    "throttled": "Limitada",
+    "freqCapped": "Frecuencia limitada",
+    "softTempLimit": "Límite de temperatura",
+    "socTemp": "Temperatura del SoC {{temp}}",
+    "now": "ahora: {{list}}",
+    "noThrottling": "sin limitación ahora",
+    "sinceBoot": "desde el arranque: {{list}}"
+  }
+}

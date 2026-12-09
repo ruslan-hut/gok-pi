@@ -1,0 +1,74 @@
+<div class="scroll">
+  <table>
+    <thead>
+      <tr>
+        @for (c of columns(); track c.key) {
+          <th [class.n]="c.numeric" [style.width]="c.width">{{ header(c) }}</th>
+        }
+      </tr>
+    </thead>
+    <tbody>
+      @for (row of visible(); track trackBy()(row, $index)) {
+        <tr
+          [class]="rowClass()(row)"
+          (click)="click(row)"
+          (keydown.enter)="click(row)"
+          [attr.tabindex]="clickable() ? 0 : null"
+        >
+          @for (c of columns(); track c.key) {
+            <td [class.n]="c.numeric">
+              @if (cellMap().get(c.key); as tpl) {
+                <ng-container *ngTemplateOutlet="tpl; context: { $implicit: row }" />
+              } @else {
+                {{ value(row, c.key) }}
+              }
+            </td>
+          }
+        </tr>
+      }
+    </tbody>
+  </table>
+</div>
+
+<div class="cards">
+  @for (row of visible(); track trackBy()(row, $index)) {
+    <div
+      class="row-card"
+      [class]="rowClass()(row)"
+      (click)="click(row)"
+      (keydown.enter)="click(row)"
+      [attr.tabindex]="clickable() ? 0 : null"
+    >
+      @for (c of columns(); track c.key) {
+        @if (!c.hideOnMobile) {
+          <div class="kvp">
+            <span class="k">{{ header(c) }}</span>
+            <span class="v" [class.n]="c.numeric">
+              @if (cellMap().get(c.key); as tpl) {
+                <ng-container *ngTemplateOutlet="tpl; context: { $implicit: row }" />
+              } @else {
+                {{ value(row, c.key) }}
+              }
+            </span>
+          </div>
+        }
+      }
+    </div>
+  }
+</div>
+
+@if (!loading() && count() === 0) {
+  <gk-empty icon="search_off">{{ emptyLabel() }}</gk-empty>
+}
+
+@if (pages() > 1) {
+  <div class="pager">
+    <span class="range">{{ rangeText() }}</span>
+    <button type="button" [disabled]="localPage() === 0" (click)="go(-1)" [attr.aria-label]="prevLabel()">
+      <gk-icon name="chevron_left" />
+    </button>
+    <button type="button" [disabled]="localPage() >= pages() - 1" (click)="go(1)" [attr.aria-label]="nextLabel()">
+      <gk-icon name="chevron_right" />
+    </button>
+  </div>
+}

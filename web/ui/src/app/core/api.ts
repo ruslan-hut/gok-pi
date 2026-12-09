@@ -1,0 +1,312 @@
+import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http';
+import { Injectable, inject } from '@angular/core';
+import { Observable, firstValueFrom } from 'rxjs';
+import {
+  AgentConfig,
+  AgentSummary,
+  BatteryScanRequest,
+  BatteryScanResult,
+  ChargerLink,
+  ChargerSession,
+  DBRecordsQuery,
+  DBRecordsResponse,
+  DBStatsResponse,
+  EmailProviderStatus,
+  HistoryResponse,
+  PriceLimits,
+  PricesState,
+  RecommendationResponse,
+  RecommendationSite,
+  SessionsResponse,
+  SiteEvaluationRecord,
+} from './types';
+
+/**
+ * ApiError carries the HTTP status and the server's text. `key` is an i18n
+ * key for the statuses the UI explains itself (401, 404); otherwise show
+ * `message`.
+ */
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+    readonly key?: string,
+  ) {
+    super(message);
+  }
+}
+
+export interface AgentConfigPayload {
+  device_name?: string;
+  env?: string;
+  timezone?: string;
+  revision: number;
+  batteries: AgentConfig['batteries'];
+  schedules: AgentConfig['schedules'];
+  email_reports?: AgentConfig['email_reports'];
+}
+
+export interface LogRequest {
+  lines?: number;
+  stream?: string;
+}
+
+export interface EmailTestResponse {
+  sent: boolean;
+  recipients: string[];
+}
+
+function params(obj: Record<string, string | number | undefined | null>): HttpParams {
+  let p = new HttpParams();
+  for (const [k, v] of Object.entries(obj)) {
+    if (v !== undefined && v !== null && v !== '' && v !== 0) p = p.set(k, String(v));
+  }
+  return p;
+}
+
+function enc(id: string): string {
+  return encodeURIComponent(id);
+}
+
+/** Api wraps every /api endpoint the dashboard uses; the API itself is unchanged. */
+@Injectable({ providedIn: 'root' })
+export class Api {
+  private readonly http = inject(HttpClient);
+
+  private async call<T>(obs: Observable<T>, fallback: string): Promise<T> {
+    try {
+      return await firstValueFrom(obs);
+    } catch (err) {
+      throw toApiError(err, fallback);
+    }
+  }
+
+  fetchAgents(): Promise<AgentSummary[]> {
+    return this.call(this.http.get<AgentSummary[]>('/api/agents'), 'Failed to load agents');
+  }
+
+  sendCommand(agentId: string, command: string, target: string, payload?: unknown): Promise<void> {
+    const body: Record<string, unknown> = { command, target };
+    if (payload !== undefined) body['payload'] = payload;
+    return this.call(
+      this.http.post(`/api/agents/${enc(agentId)}`, body, { responseType: 'text' }),
+      'Command failed',
+    ).then(() => undefined);
+  }
+
+  async fetchAgentConfig(agentId: string): Promise<AgentConfig | null> {
+    try {
+      return await this.call(
+        this.http.get<AgentConfig>(`/api/agents/${enc(agentId)}/config`),
+        'Failed to load config',
+      );
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 404) return null;
+      throw err;
+    }
+  }
+
+  updateAgentConfig(agentId: string, payload: AgentConfigPayload): Promise<AgentConfig> {
+    return this.call(
+      this.http.put<AgentConfig>(`/api/agents/${enc(agentId)}/config`, payload),
+      'Failed to update config',
+    );
+  }
+
+  fetchAgentLogs(agentId: string, opts: LogRequest = {}): Promise<string> {
+    return this.call(
+      this.http.get(`/api/agents/${enc(agentId)}/logs`, {
+        params: params({ lines: opts.lines, stream: opts.stream }),
+        responseType: 'text',
+      }),
+      'Failed to fetch logs',
+    );
+  }
+
+  fetchPrices(): Promise<PricesState> {
+    return this.call(this.http.get<PricesState>('/api/prices'), 'Failed to load prices');
+  }
+
+  savePriceLimits(limits: PriceLimits): Promise<PriceLimits> {
+    return this.call(
+      this.http.put<PriceLimits>('/api/price-limits', limits),
+      'Failed to save price limits',
+    );
+  }
+
+  exportPricesURL(start: string, end: string): string {
+    return `/api/prices/export?start=${enc(start)}&end=${enc(end)}`;
+  }
+
+  fetchSessions(
+    opts: { agentId?: string; hours?: number; since?: string; until?: string } = {},
+  ): Promise<SessionsResponse> {
+    return this.call(
+      this.http.get<SessionsResponse>('/api/sessions', {
+        params: params({
+          agent_id: opts.agentId,
+          since: opts.since,
+          until: opts.until,
+          hours: opts.hours,
+        }),
+      }),
+      'Failed to load sessions',
+    );
+  }
+
+  fetchHistory(opts: {
+    agentId?: string;
+    battery?: string;
+    hours?: number;
+    since?: string;
+    until?: string;
+  }): Promise<HistoryResponse> {
+    return this.call(
+      this.http.get<HistoryResponse>('/api/history', {
+        params: params({
+          agent_id: opts.agentId,
+          battery: opts.battery,
+          since: opts.since,
+          until: opts.until,
+          hours: opts.hours,
+        }),
+      }),
+      'Failed to load history',
+    );
+  }
+
+  fetchEmailStatus(): Promise<EmailProviderStatus> {
+    return this.call(
+      this.http.get<EmailProviderStatus>('/api/email/status'),
+      'Failed to load email status',
+    );
+  }
+
+  sendEmailTest(agentId: string, recipients: string[]): Promise<EmailTestResponse> {
+    return this.call(
+      this.http.post<EmailTestResponse>(`/api/agents/${enc(agentId)}/email-test`, { recipients }),
+      'Failed to send test email',
+    );
+  }
+
+  fetchChargerLinks(): Promise<ChargerLink[]> {
+    return this.call(this.http.get<ChargerLink[]>('/api/charger-links'), 'Failed to load charger links');
+  }
+
+  /**
+   * saveChargerLinks replaces the whole link set. Callers editing one agent's
+   * links must merge them back into the full list first: the server stores a
+   * single global set.
+   */
+  saveChargerLinks(links: ChargerLink[]): Promise<ChargerLink[]> {
+    return this.call(
+      this.http.put<ChargerLink[]>('/api/charger-links', links),
+      'Failed to save charger links',
+    );
+  }
+
+  fetchChargerSessions(): Promise<ChargerSession[]> {
+    return this.call(
+      this.http.get<ChargerSession[]>('/api/charger-sessions'),
+      'Failed to load charger sessions',
+    );
+  }
+
+  fetchDBStats(period?: { from: string; to: string }): Promise<DBStatsResponse> {
+    return this.call(
+      this.http.get<DBStatsResponse>('/api/db-stats', {
+        params: params({ from: period?.from, to: period?.to }),
+      }),
+      'Failed to load DB stats',
+    );
+  }
+
+  fetchDBRecords(q: DBRecordsQuery): Promise<DBRecordsResponse> {
+    return this.call(
+      this.http.get<DBRecordsResponse>('/api/db/records', {
+        params: params({
+          agent_id: q.agent_id,
+          type: q.type,
+          date_from: q.date_from,
+          date_to: q.date_to,
+          status: q.status,
+          limit: q.limit,
+          offset: q.offset,
+        }),
+      }),
+      'Failed to load records',
+    );
+  }
+
+  /**
+   * restartAgent asks the agent to exit and let systemd start it again. There
+   * is no reply to wait for: a successful restart looks like the socket dropping.
+   */
+  restartAgent(agentId: string): Promise<void> {
+    return this.call(
+      this.http.post(`/api/agents/${enc(agentId)}/restart`, null, { responseType: 'text' }),
+      'Restart failed',
+    ).then(() => undefined);
+  }
+
+  /**
+   * scanForBattery asks the agent to sweep an address range for its battery.
+   * Takes seconds; an unset range means the subnet the battery is configured on.
+   */
+  scanForBattery(agentId: string, request: BatteryScanRequest = {}): Promise<BatteryScanResult> {
+    return this.call(
+      this.http.post<BatteryScanResult>(`/api/agents/${enc(agentId)}/scan-battery`, request),
+      'Scan failed',
+    );
+  }
+
+  async fetchRecommendationSites(): Promise<RecommendationSite[]> {
+    const res = await this.call(
+      this.http.get<{ sites: RecommendationSite[] }>('/api/recommendation/sites'),
+      'Failed to load recommendation sites',
+    );
+    return res.sites ?? [];
+  }
+
+  fetchRecommendation(agentId: string, battery: string, date?: string): Promise<RecommendationResponse> {
+    return this.call(
+      this.http.get<RecommendationResponse>('/api/recommendation', {
+        params: params({ agent_id: agentId, battery, date }),
+      }),
+      'Failed to load recommendation',
+    );
+  }
+
+  recomputeRecommendation(agentId: string, battery: string, date?: string): Promise<RecommendationResponse> {
+    return this.call(
+      this.http.post<RecommendationResponse>('/api/recommendation', null, {
+        params: params({ agent_id: agentId, battery, date }),
+      }),
+      'Recompute failed',
+    );
+  }
+
+  async fetchRecommendationEvaluations(agentId: string, battery: string): Promise<SiteEvaluationRecord[]> {
+    const res = await this.call(
+      this.http.get<{ evaluations: SiteEvaluationRecord[] }>('/api/recommendation/evaluations', {
+        params: params({ agent_id: agentId, battery }),
+      }),
+      'Failed to load evaluations',
+    );
+    return res.evaluations ?? [];
+  }
+}
+
+function toApiError(err: unknown, fallback: string): ApiError {
+  if (err instanceof HttpErrorResponse) {
+    const status = err.status;
+    let text = '';
+    if (typeof err.error === 'string') text = err.error.trim();
+    else if (err.error && typeof err.error === 'object' && 'error' in err.error) {
+      text = String((err.error as { error: unknown }).error);
+    }
+    const key = status === 401 ? 'errors.loginRequired' : status === 0 ? 'errors.network' : undefined;
+    return new ApiError(text || `${fallback}: ${err.statusText || status}`, status, key);
+  }
+  return new ApiError(err instanceof Error ? err.message : fallback, 0);
+}

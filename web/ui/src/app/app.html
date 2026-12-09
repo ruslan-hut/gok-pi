@@ -1,0 +1,60 @@
+@if (isLogin()) {
+  <router-outlet />
+} @else {
+  <gk-shell [items]="nav()" brand="GOK-Pi" brandIcon="icon-192.png" brandLink="/overview">
+    <div gkShellFooter class="footer">
+      <div class="live" [class.on]="agents.connectionActive()">
+        <span class="dot"></span>
+        {{ (agents.connectionActive() ? 'shell.live' : 'shell.reconnecting') | translate }}
+      </div>
+      <div class="row">
+        <gk-segmented
+          [options]="languageOptions"
+          [value]="language.lang()"
+          (valueChange)="setLanguage($event)"
+          [ariaLabel]="'shell.language' | translate"
+        />
+        <span class="spacer"></span>
+        <button
+          matIconButton
+          type="button"
+          (click)="theme.toggle()"
+          [matTooltip]="(theme.mode() === 'dark' ? 'shell.lightMode' : 'shell.darkMode') | translate"
+        >
+          <gk-icon [name]="theme.mode() === 'dark' ? 'light_mode' : 'dark_mode'" />
+        </button>
+      </div>
+      @if (auth.loggedIn()) {
+        <button matButton="text" type="button" class="auth" (click)="logout()">
+          <gk-icon name="logout" />{{ 'shell.logout' | translate }}
+        </button>
+      } @else {
+        <a matButton="text" class="auth" routerLink="/login">
+          <gk-icon name="login" />{{ 'shell.login' | translate }}
+        </a>
+      }
+    </div>
+
+    @if (!online()) {
+      <div class="notice warning banner">
+        <gk-icon name="cloud_off" [size]="18" />
+        <span>{{ 'shell.offline' | translate }}</span>
+      </div>
+    }
+    @if (updates.available()) {
+      <div class="notice banner">
+        <gk-icon name="update" [size]="18" />
+        <span class="spacer">{{ 'shell.updateAvailable' | translate }}</span>
+        <button matButton="text" type="button" (click)="updates.apply()">{{ 'shell.updateNow' | translate }}</button>
+      </div>
+    }
+    @if (auth.readonly()) {
+      <div class="notice banner readonly">
+        <gk-icon name="info" [size]="18" />
+        <span class="spacer">{{ 'shell.readonly' | translate }}</span>
+        <a routerLink="/login">{{ 'shell.login' | translate }}</a>
+      </div>
+    }
+    <router-outlet />
+  </gk-shell>
+}

@@ -18,7 +18,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: "20"
+          node-version: "22"
           cache: "npm"
           cache-dependency-path: web/ui/package-lock.json
 
@@ -56,7 +56,7 @@ jobs:
       - name: Prepare deployment bundle
         run: |
           mkdir -p bundle/app/downloads
-          cp -r web/ui/dist/. bundle/app/
+          cp -r web/ui/dist/gok-ui/browser/. bundle/app/
           cp out/downloads/gok-pi-agent-linux-arm64 bundle/app/downloads/
           cp out/downloads/gok-agent-updater-linux-arm64 bundle/app/downloads/
           cp out/gok-cs bundle/gok-cs

@@ -1,0 +1,19 @@
+{
+  "device": {
+    "lastContact": "Last contact",
+    "lastTelemetry": "Last telemetry",
+    "board": "Board",
+    "sinceBoot": "{{list}} since boot",
+    "notFound": "Device not found",
+    "notFoundText": "The selected device is no longer available.",
+    "toOverview": "Go to overview",
+    "remoteChanged": "The configuration changed on the server while you were editing; your draft is unchanged.",
+    "saved": "Configuration saved",
+    "invalidJson": "Configuration JSON is invalid",
+    "loginToCommand": "Sign in to send commands.",
+    "commandSent": "Command {{command}} sent to {{target}}",
+    "unsavedTitle": "Unsaved changes",
+    "unsavedMessage": "You have unsaved configuration changes. Leave and discard them?",
+    "discard": "Discard"
+  }
+}
