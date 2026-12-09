@@ -19,6 +19,17 @@
     </div>
   </gk-page-header>
 
+  @if (!ctx.online()) {
+    <div class="notice warning offline">
+      @if (agent.last_seen) {
+        {{ 'device.offlineSince' | translate: { time: (agent.last_seen | gkDate: 'datetime') } }}
+      } @else {
+        {{ 'device.offlineNever' | translate }}
+      }
+      {{ 'device.viewOnly' | translate }}
+    </div>
+  }
+
   <nav class="tabs">
     @for (tab of tabs; track tab.path) {
       <a [routerLink]="tab.path" routerLinkActive="on">{{ tab.label | translate }}</a>

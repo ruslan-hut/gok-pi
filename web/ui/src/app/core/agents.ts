@@ -14,6 +14,7 @@ import {
 const OFFLINE_GRACE_MS = 2 * 60 * 1000;
 
 function isConnected(agent: AgentSummary): boolean {
+  if (agent.connected === false) return false;
   const lastSeen = new Date(agent.last_seen).getTime();
   if (Number.isNaN(lastSeen)) return false;
   return Date.now() - lastSeen <= OFFLINE_GRACE_MS;
@@ -39,7 +40,11 @@ export class Agents {
   private readonly map = signal<AgentsMap>({});
   readonly agents = this.map.asReadonly();
   readonly list = computed(() =>
-    Object.values(this.map()).sort((a, b) => deviceLabel(a).localeCompare(deviceLabel(b))),
+    Object.values(this.map()).sort(
+      (a, b) =>
+        Number(b.connected !== false) - Number(a.connected !== false) ||
+        deviceLabel(a).localeCompare(deviceLabel(b)),
+    ),
   );
   readonly connectionActive = signal(false);
   /** loaded turns true after the first agent list arrived (or failed). */
@@ -114,6 +119,17 @@ export class Agents {
     this.map.update((prev) => {
       const a = prev[agentId];
       return a ? { ...prev, [agentId]: { ...a, device_name: name } } : prev;
+    });
+  }
+
+  /** forget drops a deleted agent from the list. */
+  forget(agentId: string): void {
+    this.prefetched.delete(agentId);
+    this.map.update((prev) => {
+      if (!(agentId in prev)) return prev;
+      const next = { ...prev };
+      delete next[agentId];
+      return next;
     });
   }
 
@@ -242,6 +258,10 @@ export class Agents {
         break;
       case 'agent.summary': {
         const agent = msg.agent;
+        const before = this.map()[agent.agent.id];
+        if (before && before.connected !== false && agent.connected === false) {
+          this.notify.info('agents.disconnected', { name: deviceLabel(before, agent.agent.id) });
+        }
         this.map.update((prev) => ({
           ...prev,
           [agent.agent.id]: {
@@ -256,16 +276,10 @@ export class Agents {
       case 'agent.telemetry':
         this.updateTelemetry(msg.agent_id, msg.snapshot);
         break;
-      case 'agent.removed': {
-        const current = this.map()[msg.agent_id];
-        if (!current) break;
-        const wasConnected = current.connected !== false;
-        this.map.update((prev) => ({ ...prev, [msg.agent_id]: { ...current, connected: false } }));
-        if (wasConnected) {
-          this.notify.info('agents.disconnected', { name: deviceLabel(current, msg.agent_id) });
-        }
+      case 'agent.removed':
+        // Sent when an agent is deleted; a disconnect is an agent.summary with connected false.
+        this.forget(msg.agent_id);
         break;
-      }
       case 'config.updated':
         this.setDeviceName(msg.agent_id, msg.config.device_name ?? '');
         this.configListeners.forEach((fn) => fn(msg.agent_id, msg.config));

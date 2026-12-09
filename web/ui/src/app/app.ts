@@ -69,6 +69,7 @@ export class App {
         icon: 'battery_full',
         link: `${base}/monitor`,
         dot: a.connected === false ? 'offline' : a.telemetry_stalled ? 'warning' : 'ok',
+        muted: a.connected === false,
         expanded: active !== undefined && decodeURIComponent(active) === id,
         children: [
           { id: `${id}-monitor`, label: t('nav.monitor'), link: `${base}/monitor` },

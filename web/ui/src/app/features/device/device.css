@@ -42,3 +42,7 @@
     border-bottom-color: var(--color-primary);
   }
 }
+
+.offline {
+  margin-bottom: var(--space-4);
+}

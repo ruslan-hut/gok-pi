@@ -4,6 +4,7 @@ import (
 	"context"
 	"log/slog"
 	"sort"
+	"strings"
 	"sync"
 	"time"
 
@@ -160,6 +161,18 @@ func (v *vendorAlarmLog) agentGone(agentID string) {
 	for key := range v.state {
 		if key.agentID == agentID {
 			delete(v.state, key)
+		}
+	}
+}
+
+// forget drops everything kept for a deleted agent, the re-notify guard included.
+func (v *vendorAlarmLog) forget(agentID string) {
+	v.agentGone(agentID)
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	for k := range v.notified {
+		if strings.HasPrefix(k, agentID+"/") {
+			delete(v.notified, k)
 		}
 	}
 }

@@ -122,6 +122,10 @@ type AgentSummary struct {
 	Agent    AgentDescriptor `json:"agent"`
 	LastSeen time.Time       `json:"last_seen"`
 
+	// Connected is false for an agent the server knows but has no connection
+	// to; LastSeen is then when it was last heard from.
+	Connected bool `json:"connected"`
+
 	// LastTelemetryAt and TelemetryStalled describe the telemetry stream on its own.
 	// LastSeen is refreshed by the 30s heartbeat as well, so it cannot distinguish a
 	// healthy agent from one whose telemetry has gone silent. It is a pointer so an

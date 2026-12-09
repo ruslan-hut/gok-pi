@@ -14,6 +14,9 @@
     "commandSent": "Orden {{command}} enviada a {{target}}",
     "unsavedTitle": "Cambios sin guardar",
     "unsavedMessage": "Hay cambios de configuración sin guardar. ¿Salir y descartarlos?",
-    "discard": "Descartar"
+    "discard": "Descartar",
+    "offlineSince": "Sin conexión con el agente desde {{time}}.",
+    "offlineNever": "Sin conexión con el agente.",
+    "viewOnly": "Solo lectura: las órdenes y los cambios requieren el agente conectado."
   }
 }

@@ -94,6 +94,13 @@ func (w *agentWatcher) disconnected(agentID string, now time.Time) {
 	p.alerted = false
 }
 
+// forget stops watching a deleted agent.
+func (w *agentWatcher) forget(agentID string) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	delete(w.state, agentID)
+}
+
 // dueForAlert returns the outages that have just crossed the threshold, marking
 // them so the same outage is only ever reported once.
 func (w *agentWatcher) dueForAlert(now time.Time, after time.Duration) []outageNotice {

@@ -41,7 +41,9 @@ export class DeviceContext {
     const a = this.agent();
     return a ? a.connected !== false : false;
   });
-  readonly readonly = this.auth.readonly;
+  /** readonly: nothing can be changed, for the role or because the agent is offline. */
+  readonly readonly = computed(() => this.auth.readonly() || !this.online());
+  readonly isAdmin = this.auth.isAdmin;
   readonly agentsLoaded = this.agents.loaded;
 
   readonly config = signal<AgentConfig | null>(null);
@@ -148,6 +150,10 @@ export class DeviceContext {
 
   /** command sends an agent command; read-only sessions get a login hint instead. */
   async command(command: string, target: string, payload?: unknown): Promise<boolean> {
+    if (!this.online()) {
+      this.notify.info('monitor.offline');
+      return false;
+    }
     if (this.readonly()) {
       this.notify.info('device.loginToCommand');
       return false;

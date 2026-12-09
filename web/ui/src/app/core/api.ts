@@ -20,6 +20,7 @@ import {
   SessionsResponse,
   SiteEvent,
   SiteEvaluationRecord,
+  AgentDeleted,
 } from './types';
 
 /**
@@ -255,6 +256,11 @@ export class Api {
    * restartAgent asks the agent to exit and let systemd start it again. There
    * is no reply to wait for: a successful restart looks like the socket dropping.
    */
+  /** deleteAgent removes an agent the server has no connection to; its history stays. */
+  deleteAgent(agentId: string): Promise<AgentDeleted> {
+    return this.call(this.http.delete<AgentDeleted>(`/api/agents/${enc(agentId)}`), 'errors.deleteAgent');
+  }
+
   restartAgent(agentId: string): Promise<void> {
     return this.call(
       this.http.post(`/api/agents/${enc(agentId)}/restart`, null, { responseType: 'text' }),

@@ -75,10 +75,10 @@
         </button>
       </div>
       <p class="muted help">{{ 'service.agent.restartHelp' | translate }}</p>
-      @if (ctx.readonly()) {
-        <div class="notice">{{ 'service.loginRequired' | translate }}</div>
-      } @else if (!ctx.online()) {
+      @if (!ctx.online()) {
         <div class="notice warning">{{ 'service.agent.offline' | translate }}</div>
+      } @else if (ctx.readonly()) {
+        <div class="notice">{{ 'service.loginRequired' | translate }}</div>
       }
       <div aria-live="polite">
         @if (restartMessage(); as m) {
@@ -89,6 +89,21 @@
         }
       </div>
     </div>
+
+    @if (!ctx.online() && ctx.isAdmin()) {
+      <div class="restart">
+        <div class="row">
+          <button matButton="outlined" class="danger" type="button" (click)="deleteAgent()" [disabled]="deleting()">
+            <gk-icon [name]="deleting() ? 'hourglass_empty' : 'delete'" [size]="18" />
+            {{ 'service.agent.delete' | translate }}
+          </button>
+        </div>
+        <p class="muted help">{{ 'service.agent.deleteHelp' | translate }}</p>
+        @if (deleteError(); as e) {
+          <div class="notice error" aria-live="polite">{{ e }}</div>
+        }
+      </div>
+    }
   </section>
 
   <gk-battery-scan class="scan" />

@@ -21,7 +21,18 @@
       "restartConfirm": "The agent service on the device restarts and is off the air for a few seconds. Schedules and overrides are re-applied on reconnect.",
       "restartHelp": "Restarts the agent service on the device. Schedules and overrides are re-applied from the control server on reconnect; buffered telemetry is replayed, so no history is lost. Use it when the agent is reachable but misbehaving — new versions arrive on their own through the updater.",
       "restartRequested": "Restart requested. The agent drops off and reconnects within a few seconds.",
-      "offline": "The agent is offline. It cannot be restarted from here."
+      "offline": "The agent is offline. It cannot be restarted from here.",
+      "delete": "Delete agent",
+      "deleteHelp": "Removes this offline agent from the list. Its history stays. If the device connects again, it shows up as a new agent.",
+      "deleteTitle": "Delete the agent?",
+      "deleteConfirm": "The agent is removed from the control server.",
+      "deleteId": "ID: {{id}}",
+      "deleteName": "Name: {{name}}",
+      "deleteLastSeen": "Last contact: {{at}}",
+      "deleteWhat": "Deleted: its configuration, charger links, email report state and alerts.",
+      "deleteKept": "Kept: history, sessions and events.",
+      "deleted": "{{name}} deleted",
+      "never": "never"
     },
     "scan": {
       "title": "Find battery",

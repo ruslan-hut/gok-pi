@@ -126,6 +126,27 @@ func (s *Store) CloseEvents(agentID, battery, kind string, allBatteries bool, at
 	return nil
 }
 
+// CloseAgentEvents ends every open event of the agent, of any kind.
+func (s *Store) CloseAgentEvents(agentID string, at time.Time) error {
+	_, err := s.db.Exec(`UPDATE site_events SET ended_at = ? WHERE agent_id = ? AND ended_at IS NULL`,
+		at.UTC().Format(time.RFC3339), agentID)
+	if err != nil {
+		return fmt.Errorf("close agent events: %w", err)
+	}
+	return nil
+}
+
+// RecordEvent stores an event that has no duration, such as a deletion.
+func (s *Store) RecordEvent(agentID, kind, detail string, at time.Time) error {
+	ts := at.UTC().Format(time.RFC3339)
+	_, err := s.db.Exec(`INSERT INTO site_events (agent_id, battery_name, kind, detail, started_at, ended_at)
+		VALUES (?, '', ?, ?, ?, ?)`, agentID, kind, detail, ts, ts)
+	if err != nil {
+		return fmt.Errorf("record site event: %w", err)
+	}
+	return nil
+}
+
 // QueryEvents returns the agent's events that overlap [since, until), oldest
 // first: those that started before until and had not ended by since.
 func (s *Store) QueryEvents(agentID string, since, until time.Time) ([]SiteEvent, error) {

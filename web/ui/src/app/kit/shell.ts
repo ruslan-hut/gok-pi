@@ -20,6 +20,8 @@ export interface NavItem {
   exact?: boolean;
   /** Status dot after the label. */
   dot?: BadgeStatus;
+  /** Muted: shown greyed out, such as a device that is offline. */
+  muted?: boolean;
   /** Small text after the label (a count, a revision). */
   hint?: string;
   /** Children are shown when `expanded` is true or for group headings. */

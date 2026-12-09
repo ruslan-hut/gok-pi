@@ -39,10 +39,10 @@
       <code>192.168.1.0/24</code>, <code>192.168.1.100-150</code>, <code>a,b,c</code>
     </p>
 
-    @if (ctx.readonly()) {
-      <div class="notice">{{ 'service.loginRequired' | translate }}</div>
-    } @else if (!ctx.online()) {
+    @if (!ctx.online()) {
       <div class="notice warning">{{ 'service.scan.offline' | translate }}</div>
+    } @else if (ctx.readonly()) {
+      <div class="notice">{{ 'service.loginRequired' | translate }}</div>
     }
     @if (busy()) {
       <p class="muted help">{{ 'service.scan.busyHint' | translate }}</p>

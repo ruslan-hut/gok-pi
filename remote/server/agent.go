@@ -386,6 +386,7 @@ func (a *agentConnection) summary() AgentSummary {
 	return AgentSummary{
 		Agent:               a.info,
 		LastSeen:            a.lastSeen,
+		Connected:           true,
 		LastTelemetryAt:     lastTelemetry,
 		TelemetryFrames:     a.telemetryFrames,
 		TelemetryStalled:    a.telemetryStalled,

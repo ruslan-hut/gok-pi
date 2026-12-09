@@ -14,6 +14,9 @@
     "commandSent": "Command {{command}} sent to {{target}}",
     "unsavedTitle": "Unsaved changes",
     "unsavedMessage": "You have unsaved configuration changes. Leave and discard them?",
-    "discard": "Discard"
+    "discard": "Discard",
+    "offlineSince": "No connection with the agent since {{time}}.",
+    "offlineNever": "No connection with the agent.",
+    "viewOnly": "View only: commands and changes need the agent online."
   }
 }

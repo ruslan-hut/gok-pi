@@ -89,6 +89,11 @@ func Open(path string, log *slog.Logger) (*Store, error) {
 		return nil, fmt.Errorf("migrate daily_totals: %w", err)
 	}
 
+	if err := migrateAgents(db); err != nil {
+		db.Close()
+		return nil, fmt.Errorf("migrate agent_presence: %w", err)
+	}
+
 	if err := migrateEvents(db); err != nil {
 		db.Close()
 		return nil, fmt.Errorf("migrate site_events: %w", err)

@@ -89,6 +89,9 @@ type Server struct {
 	emailBrevo     *email.BrevoClient
 	emailScheduler *email.Scheduler
 
+	// presence lists the agents that are not connected (P-195).
+	presence *agentPresences
+
 	// recommend computes the daily battery recommendations; nil when none
 	// is configured.
 	recommend *recommend.Service
@@ -171,6 +174,7 @@ func New(cfg Config, log *slog.Logger) *Server {
 		priceLimits: priceLimitsStore,
 		db:          sessDB,
 		sitePower:   newSitePowerTracker(),
+		presence:    newAgentPresences(sessDB, log),
 
 		chargerLinks:    NewChargerLinkStore(chargerLinksPath),
 		chargerSessions: newChargerSessionStore(chargerSessionsPath),
@@ -484,6 +488,11 @@ func (s *Server) handleAgentRoutes(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if len(segments) == 1 && r.Method == http.MethodDelete {
+		s.handleAgentDelete(w, r, agentID)
+		return
+	}
+
 	if len(segments) == 1 || (len(segments) == 2 && segments[1] == "command") {
 		if r.Method != http.MethodPost {
 			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
@@ -717,21 +726,32 @@ func (s *Server) unregisterAgent(ac *agentConnection) {
 	delete(s.agents, ac.id)
 	s.agentsMu.Unlock()
 
+	s.rememberAgents([]AgentSummary{ac.summary()}, time.Now())
 	s.log.With(slog.String("agent", ac.id)).Info("agent disconnected")
 	s.agentWatch.disconnected(ac.id, time.Now())
 	s.events.agentGone(ac.id, time.Now())
 	s.vendorAlarms.agentGone(ac.id)
 	s.telemetry.Forget(ac.id)
-	s.broadcastAgentRemoved(ac.id)
+	// The agent stays listed, offline; "agent.removed" is for a deleted one.
+	s.broadcastAgentSnapshot(s.offlineSummary(ac.id))
 }
 
+// snapshotAgents lists the connected agents, then the known ones without a
+// connection (Connected false).
 func (s *Server) snapshotAgents() []AgentSummary {
 	s.agentsMu.RLock()
-	defer s.agentsMu.RUnlock()
-
 	result := make([]AgentSummary, 0, len(s.agents))
-	for _, agent := range s.agents {
+	connected := make(map[string]bool, len(s.agents))
+	for id, agent := range s.agents {
 		result = append(result, agent.summary())
+		connected[id] = true
+	}
+	s.agentsMu.RUnlock()
+
+	for _, id := range s.knownAgentIDs() {
+		if !connected[id] {
+			result = append(result, s.offlineSummary(id))
+		}
 	}
 	return result
 }
@@ -783,6 +803,7 @@ func (s *Server) runTelemetryRecorder(ctx context.Context) {
 			s.telemetry.Flush(now)
 			s.checkTelemetryStalls(now)
 			s.checkAgentOutages(now)
+			s.rememberConnected(now)
 			s.events.reconcile(s.connectedAgents(), now)
 		}
 	}

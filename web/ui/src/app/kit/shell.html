@@ -7,6 +7,7 @@
             class="item"
             [routerLink]="item.link"
             routerLinkActive="active"
+            [class.muted]="item.muted"
             [routerLinkActiveOptions]="{ exact: !!item.exact }"
             [attr.aria-current]="null"
           >

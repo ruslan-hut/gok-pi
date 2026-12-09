@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 
 	"gok-pi/internal/lib/atomicfile"
@@ -80,6 +81,23 @@ func (s *stateStore) persistLocked() error {
 		return fmt.Errorf("persist email state: %w", err)
 	}
 	return nil
+}
+
+// forget drops every last-sent date of the agent.
+func (s *stateStore) forget(agentID string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	changed := false
+	for k := range s.entries {
+		if strings.HasPrefix(k, agentID+"|") {
+			delete(s.entries, k)
+			changed = true
+		}
+	}
+	if !changed {
+		return nil
+	}
+	return s.persistLocked()
 }
 
 func stateKey(agentID string, kind ReportKind) string {

@@ -21,7 +21,18 @@
       "restartConfirm": "El servicio del agente se reinicia en el dispositivo y queda sin conexión unos segundos. Los horarios y las órdenes manuales se vuelven a aplicar al reconectar.",
       "restartHelp": "Reinicia el servicio del agente en el dispositivo. Los horarios y las órdenes manuales se vuelven a aplicar desde el servidor al reconectar; la telemetría almacenada se reenvía, así que no se pierde historial. Úselo cuando el agente responde pero funciona mal: las versiones nuevas llegan solas mediante el actualizador.",
       "restartRequested": "Reinicio solicitado. El agente se desconecta y vuelve en unos segundos.",
-      "offline": "El agente está sin conexión. No se puede reiniciar desde aquí."
+      "offline": "El agente está sin conexión. No se puede reiniciar desde aquí.",
+      "delete": "Eliminar agente",
+      "deleteHelp": "Quita de la lista este agente sin conexión. Su historial se conserva. Si el dispositivo vuelve a conectarse, aparece como un agente nuevo.",
+      "deleteTitle": "¿Eliminar el agente?",
+      "deleteConfirm": "El agente se elimina del servidor de control.",
+      "deleteId": "ID: {{id}}",
+      "deleteName": "Nombre: {{name}}",
+      "deleteLastSeen": "Último contacto: {{at}}",
+      "deleteWhat": "Se elimina: su configuración, los enlaces de cargadores, el estado de los informes por correo y las alertas.",
+      "deleteKept": "Se conserva: historial, sesiones y eventos.",
+      "deleted": "{{name}} eliminado",
+      "never": "nunca"
     },
     "scan": {
       "title": "Buscar batería",

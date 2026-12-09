@@ -189,6 +189,23 @@ func (s *ChargerLinkStore) Set(links []ChargerLink) error {
 	return atomicfile.Write(s.path, data, 0o644)
 }
 
+// RemoveAgent drops every link to the agent and returns how many there were.
+func (s *ChargerLinkStore) RemoveAgent(agentID string) (int, error) {
+	s.mu.Lock()
+	kept := make([]ChargerLink, 0, len(s.links))
+	for _, l := range s.links {
+		if l.AgentId != agentID {
+			kept = append(kept, l)
+		}
+	}
+	removed := len(s.links) - len(kept)
+	s.mu.Unlock()
+	if removed == 0 {
+		return 0, nil
+	}
+	return removed, s.Set(kept)
+}
+
 func cloneChargerLinks(links []ChargerLink) []ChargerLink {
 	if links == nil {
 		return []ChargerLink{}

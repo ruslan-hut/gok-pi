@@ -2,9 +2,6 @@
   <gk-monitor-summary [batteries]="batteries()" />
 }
 
-@if (!ctx.online()) {
-  <div class="notice warning">{{ 'monitor.offline' | translate }}</div>
-}
 
 <div class="main">
   <div class="batteries">

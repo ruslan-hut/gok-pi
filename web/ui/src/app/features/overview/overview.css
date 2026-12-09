@@ -125,3 +125,7 @@
 .pos {
   color: var(--status-ok);
 }
+
+.device.offline {
+  opacity: 0.6;
+}

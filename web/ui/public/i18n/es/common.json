@@ -111,7 +111,8 @@
     "recompute": "El recálculo ha fallado",
     "loadEvaluations": "No se pudieron cargar las evaluaciones",
     "forbidden": "Solo un administrador puede hacer esto.",
-    "loadEvents": "No se pudo cargar el historial de alarmas"
+    "loadEvents": "No se pudo cargar el historial de alarmas",
+    "deleteAgent": "No se pudo eliminar el agente"
   },
   "agents": {
     "disconnected": "{{name}} desconectado"
@@ -153,7 +154,8 @@
       "vendor_alarm": "Alarma de batería",
       "battery_unreachable": "Batería inaccesible",
       "telemetry_stalled": "Telemetría detenida",
-      "agent_offline": "Dispositivo desconectado"
+      "agent_offline": "Dispositivo desconectado",
+      "agent_deleted": "Agente eliminado"
     }
   }
 }

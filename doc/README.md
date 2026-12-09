@@ -8,6 +8,7 @@
 | [merce5-isolation-router.md](merce5-isolation-router.md) | Merce 5: spare MikroTik to isolate the batteries, find their addresses and fix an IP conflict on site |
 | [battery-scan.md](battery-scan.md) | Finding a battery that moved: the Tools-tab sweep, range forms, two-stage probe, code map |
 | [evsys-integration.md](evsys-integration.md) | EV charger webhooks: evsys setup, charger↔battery links, override behaviour; `GET /api/site-power` for the evsys load balancer |
+| [agent-lifecycle.md](agent-lifecycle.md) | Agent states: online, offline (listed, view only), deleted by an admin; what deletion removes and keeps |
 | [access.md](access.md) | Dashboard access: sign-in with Wattbrews (OAuth evsys-back), admin and operator roles, fallback sign-in, configuration |
 | [service-api.md](service-api.md) | Read-only service API for evsys-back (`/api/svc/v1/`): sites, live frame, series, energy, sessions, alarms; daily totals; token |
 | [site-recommendation.md](site-recommendation.md) | Daily battery recommendation (advice only): spot prices, PV and load forecasts, the SoC plan, the fact-vs-recommendation record, config keys and API |

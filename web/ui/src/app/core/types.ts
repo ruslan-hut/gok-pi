@@ -105,7 +105,16 @@ export interface AgentSummary {
   board?: AgentBoardHealth;
   telemetry: Record<string, TelemetrySnapshot>;
   schedule_goal_reached?: Record<string, string>;
+  // false for an agent the server knows but is not connected to; last_seen is
+  // then when it was last heard from. Absent from servers before P-195.
   connected?: boolean;
+}
+
+/** AgentDeleted is what DELETE /api/agents/{id} removed with the agent. */
+export interface AgentDeleted {
+  agent_id: string;
+  config: boolean;
+  charger_links: number;
 }
 
 /**

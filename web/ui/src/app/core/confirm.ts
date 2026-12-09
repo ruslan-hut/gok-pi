@@ -9,6 +9,8 @@ export interface ConfirmData {
   confirm: string;
   cancel: string;
   danger?: boolean;
+  /** details are listed under the message, one per line. */
+  details?: string[];
 }
 
 @Component({
@@ -17,13 +19,28 @@ export interface ConfirmData {
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <h2 mat-dialog-title>{{ data.title }}</h2>
-    <mat-dialog-content>{{ data.message }}</mat-dialog-content>
+    <mat-dialog-content>
+      {{ data.message }}
+      @if (data.details?.length) {
+        <ul class="details">
+          @for (d of data.details; track $index) {
+            <li>{{ d }}</li>
+          }
+        </ul>
+      }
+    </mat-dialog-content>
     <mat-dialog-actions align="end">
       <button matButton="text" [mat-dialog-close]="false">{{ data.cancel }}</button>
       <button matButton="filled" [class.danger]="data.danger" [mat-dialog-close]="true" cdkFocusInitial>
         {{ data.confirm }}
       </button>
     </mat-dialog-actions>
+  `,
+  styles: `
+    .details {
+      margin: var(--space-3) 0 0;
+      padding-left: var(--space-5);
+    }
   `,
 })
 export class ConfirmDialog {

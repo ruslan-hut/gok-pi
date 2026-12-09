@@ -290,6 +290,17 @@ func schedulesEqual(a, b []entity.Schedule) bool {
 	return true
 }
 
+// Delete removes an agent's config. It reports whether there was one.
+func (cs *ConfigStore) Delete(agentID string) (bool, error) {
+	cs.mu.Lock()
+	defer cs.mu.Unlock()
+	if _, ok := cs.records[agentID]; !ok {
+		return false, nil
+	}
+	delete(cs.records, agentID)
+	return true, cs.persistLocked()
+}
+
 // snapshot returns a copy of all stored configs.
 func (cs *ConfigStore) snapshot() configSnapshot {
 	cs.mu.RLock()

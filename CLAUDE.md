@@ -77,6 +77,7 @@ Key packages:
 - `remote/server` - Control server WebSocket handlers, config store, UI serving
 - `remote/server/email` - Brevo-backed daily/weekly/monthly email reports built from session DB + price fetcher
 - `remote/server/chargers.go` + `charger_links.go` - evsys EV charger integration: webhook receiver, charger↔battery links, active session tracking
+- `remote/server/agent_registry.go` - Agents stay listed when offline (`connected: false`, `last_seen` kept in `sessions.db` table `agent_presence`); `DELETE /api/agents/<id>` removes an offline agent (admin; history kept); see `doc/agent-lifecycle.md`
 - `remote/server/vendor_alarms.go` - Vendor alarms from telemetry (`alarms`: null = not read, [] = none) into `site_events` as `vendor_alarm`, email on major or unlevelled starts; `GET /api/agents/<id>/events` feeds the Service tab's history
 - `remote/server/site_power.go` - `GET /api/site-power` for the evsys load balancer: latest frame per battery and grid import over the current 15-minute UTC window, webhook token, in memory
 - `remote/server/service_api.go` + `site_energy.go` + `daily_totals.go` + `site_events.go` - Read-only service API for evsys-back under `/api/svc/v1/` (own `service_token`, webhook token refused): sites, now, series, energy, sessions, alarms; `daily_totals` table kept for good (minutes are 90 days); alarms are server-observed events plus vendor alarms (`vendor_alarm`); see `doc/service-api.md`

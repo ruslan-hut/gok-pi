@@ -72,6 +72,15 @@ func NewScheduler(
 }
 
 // Run blocks until ctx is cancelled. It evaluates report dispatch on each tick.
+// Forget drops the last-sent dates of a deleted agent, so an agent that
+// comes back under the same id starts afresh.
+func (s *Scheduler) Forget(agentID string) error {
+	if s == nil {
+		return nil
+	}
+	return s.state.forget(agentID)
+}
+
 func (s *Scheduler) Run(ctx context.Context) {
 	if s == nil {
 		return

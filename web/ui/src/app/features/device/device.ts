@@ -4,7 +4,7 @@ import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
 import { boardTempLevel, boardTitle, fmtBoardTemp, pastConditions } from '../../core/board';
 import { Language } from '../../core/language';
-import { Badge, Empty, PageHeader, Time } from '../../kit';
+import { Badge, DatePipe, Empty, PageHeader, Time } from '../../kit';
 import { DeviceContext } from './device-context';
 import { StatusBadges } from './status-badges';
 
@@ -15,7 +15,7 @@ import { StatusBadges } from './status-badges';
  */
 @Component({
   selector: 'gk-device',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, TranslatePipe, PageHeader, StatusBadges, Time, Badge, Empty, MatTooltip],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, TranslatePipe, PageHeader, StatusBadges, Time, Badge, Empty, MatTooltip, DatePipe],
   providers: [DeviceContext],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './device.html',

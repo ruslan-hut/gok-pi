@@ -111,7 +111,8 @@
     "recompute": "Recompute failed",
     "loadEvaluations": "Failed to load evaluations",
     "forbidden": "Only an administrator can do this.",
-    "loadEvents": "Failed to load the alarm history"
+    "loadEvents": "Failed to load the alarm history",
+    "deleteAgent": "The agent could not be deleted"
   },
   "agents": {
     "disconnected": "{{name}} disconnected"
@@ -153,7 +154,8 @@
       "vendor_alarm": "Battery alarm",
       "battery_unreachable": "Battery unreachable",
       "telemetry_stalled": "Telemetry stopped",
-      "agent_offline": "Device offline"
+      "agent_offline": "Device offline",
+      "agent_deleted": "Agent deleted"
     }
   }
 }

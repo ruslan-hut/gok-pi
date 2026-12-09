@@ -91,6 +91,10 @@ ul.lvl2 .item {
   white-space: nowrap;
 }
 
+.muted .label {
+  color: var(--color-text-muted);
+}
+
 .hint {
   font-size: var(--text-xs);
   color: var(--color-text-muted);

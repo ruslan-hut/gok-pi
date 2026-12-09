@@ -11,7 +11,7 @@
   } @else {
     <div class="grid">
       @for (d of devices(); track d.id) {
-        <a class="card device" [routerLink]="['/devices', d.id, 'monitor']">
+        <a class="card device" [class.offline]="!d.online" [routerLink]="['/devices', d.id, 'monitor']">
           <div class="head">
             <span class="name">{{ d.label }}</span>
             <gk-badge [status]="d.online ? 'ok' : 'offline'" [dot]="true">
