@@ -299,7 +299,7 @@ func summary(a Advice, loc *time.Location) []string {
 	} else {
 		parts := make([]string, len(a.Hold))
 		for i, w := range a.Hold {
-			parts[i] = fmt.Sprintf("%s–%s (сеть %s €/кВт·ч)", hourLabel(w.From, loc), hourLabel(w.Until, loc), num(w.AvgBuyEurKWh, 2))
+			parts[i] = fmt.Sprintf("%s–%s (сеть %s €/кВт·ч)", w.From.In(loc).Format("15"), endLabel(w.Until, loc), num(w.AvgBuyEurKWh, 2))
 		}
 		out = append(out, "Не разряжать "+strings.Join(parts, ", "))
 	}
@@ -317,13 +317,11 @@ func summary(a Advice, loc *time.Location) []string {
 	return out
 }
 
-func hourLabel(t time.Time, loc *time.Location) string {
+// endLabel is the local hour a window ends at; midnight reads "24".
+func endLabel(t time.Time, loc *time.Location) string {
 	l := t.In(loc)
 	if l.Hour() == 0 && l.Minute() == 0 {
-		// The end of the day reads better as 24 than as 00.
-		if prev := t.Add(-time.Hour).In(loc); prev.Hour() == 23 {
-			return "24"
-		}
+		return "24"
 	}
 	return l.Format("15")
 }
