@@ -1,0 +1,105 @@
+<section class="card card-flush">
+  <div class="card-header">
+    <h2 class="card-title">{{ 'service.scan.title' | translate }}</h2>
+  </div>
+  <div class="body">
+    <p class="secondary intro">{{ 'service.scan.intro' | translate }}</p>
+
+    <form class="controls" (ngSubmit)="scan()">
+      @if (ctx.batteryNames().length > 1) {
+        <mat-form-field class="battery">
+          <mat-label>{{ 'service.scan.battery' | translate }}</mat-label>
+          <mat-select [value]="battery()" (valueChange)="battery.set($event)" [disabled]="disabled()">
+            <mat-option value="">{{ 'service.scan.anyBattery' | translate }}</mat-option>
+            @for (name of ctx.batteryNames(); track name) {
+              <mat-option [value]="name">{{ name }}</mat-option>
+            }
+          </mat-select>
+        </mat-form-field>
+      }
+      <mat-form-field class="range">
+        <mat-label>{{ 'service.scan.range' | translate }}</mat-label>
+        <input
+          matInput
+          name="range"
+          class="mono"
+          [placeholder]="'service.scan.rangePlaceholder' | translate"
+          [disabled]="disabled()"
+          [ngModel]="range()"
+          (ngModelChange)="range.set($event)"
+        />
+      </mat-form-field>
+      <button matButton="filled" type="submit" [disabled]="disabled()">
+        <gk-icon [name]="busy() ? 'hourglass_empty' : 'travel_explore'" [size]="18" />
+        {{ (busy() ? 'service.scan.scanning' : 'service.scan.scan') | translate }}
+      </button>
+    </form>
+    <p class="muted help">
+      {{ 'service.scan.help' | translate }}
+      <code>192.168.1.0/24</code>, <code>192.168.1.100-150</code>, <code>a,b,c</code>
+    </p>
+
+    @if (ctx.readonly()) {
+      <div class="notice">{{ 'service.loginRequired' | translate }}</div>
+    } @else if (!ctx.online()) {
+      <div class="notice warning">{{ 'service.scan.offline' | translate }}</div>
+    }
+    @if (busy()) {
+      <p class="muted help">{{ 'service.scan.busyHint' | translate }}</p>
+    }
+    @if (error(); as e) {
+      <div class="notice error">{{ e }}</div>
+    }
+
+    @if (result(); as r) {
+      @if (r.found === 0) {
+        <div class="notice warning">
+          <gk-icon name="search_off" [size]="18" />
+          <span>{{ 'service.scan.notFound' | translate: { range: r.range } }}</span>
+        </div>
+      } @else if (movedTo(); as moved) {
+        <div class="notice warning">
+          <gk-icon name="swap_horiz" [size]="18" />
+          <span>{{ 'service.scan.moved' | translate: { address: moved.address } }}</span>
+        </div>
+      } @else {
+        <div class="notice ok">
+          <gk-icon name="check_circle" [size]="18" />
+          <span>{{ 'service.scan.atConfigured' | translate }}</span>
+        </div>
+      }
+      <p class="muted help">
+        {{ 'service.scan.summary' | translate: summary() }}
+        @if (r.truncated) {
+          · {{ 'service.scan.truncated' | translate }}
+        }
+      </p>
+    }
+  </div>
+
+  @if (result() && entries().length) {
+    <gk-table
+      [rows]="entries()"
+      [columns]="columns()"
+      [trackBy]="trackAddress"
+      [compact]="true"
+    >
+      <ng-template gkCell="address" let-row>
+        <span class="mono">{{ row.address }}</span>
+        @if (row.address === knownHost()) {
+          <gk-badge status="active" class="tag">{{ 'service.scan.configured' | translate }}</gk-badge>
+        }
+      </ng-template>
+      <ng-template gkCell="response" let-row>
+        @if (row.battery) {
+          <gk-badge status="ok">
+            <gk-icon name="battery_full" [size]="14" />{{ row.detail || ('service.scan.battery' | translate) }}
+          </gk-badge>
+        } @else {
+          {{ row.detail || ((row.port_open ? 'service.scan.portOpen' : 'service.scan.noResponse') | translate) }}
+        }
+      </ng-template>
+      <ng-template gkCell="latency" let-row>{{ row.latency_ms ?? '—' }}</ng-template>
+    </gk-table>
+  }
+</section>

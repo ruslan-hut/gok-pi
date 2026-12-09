@@ -42,6 +42,7 @@ export class DeviceContext {
     return a ? a.connected !== false : false;
   });
   readonly readonly = this.auth.readonly;
+  readonly agentsLoaded = this.agents.loaded;
 
   readonly config = signal<AgentConfig | null>(null);
   readonly draft = signal('');

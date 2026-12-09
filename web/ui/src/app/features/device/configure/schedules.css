@@ -1,0 +1,15 @@
+.editor {
+  border-color: var(--color-primary);
+}
+
+.name {
+  font-weight: var(--weight-medium);
+}
+
+.goal,
+.row-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+

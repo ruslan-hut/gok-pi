@@ -1,0 +1,148 @@
+<div class="head">
+  <div>
+    <h2>{{ 'configure.sections.email' | translate }}</h2>
+    <p class="intro">{{ 'configure.email.intro' | translate }}</p>
+  </div>
+  @if (status(); as s) {
+    <gk-badge
+      [status]="s.enabled ? 'ok' : s.configured ? 'warning' : 'offline'"
+      [dot]="true"
+      [matTooltip]="s.sender ? ('configure.email.sender' | translate: { sender: s.sender }) : ''"
+    >
+      {{ ('configure.email.provider.' + (s.enabled ? 'active' : s.configured ? 'configured' : 'missing')) | translate }}
+    </gk-badge>
+  }
+</div>
+
+<div class="card settings">
+  <div class="field">
+    <mat-slide-toggle [checked]="cfg().enabled" [disabled]="locked()" (change)="setEnabled($event.checked)">
+      {{ 'configure.email.enabled' | translate }}
+    </mat-slide-toggle>
+    <p class="help">{{ 'configure.email.enabledHelp' | translate }}</p>
+  </div>
+  <mat-form-field class="hour">
+    <mat-label>{{ 'configure.email.sendHour' | translate }}</mat-label>
+    <input matInput type="number" min="0" max="23" [disabled]="locked()"
+      [ngModel]="cfg().send_hour" (ngModelChange)="setHour($event)" />
+    <span matTextSuffix>h</span>
+    <mat-hint>{{ 'configure.email.sendHourHelp' | translate }}</mat-hint>
+  </mat-form-field>
+</div>
+
+<div class="card card-flush">
+  <div class="card-header">
+    <div>
+      <div class="card-title">{{ 'configure.email.recipients' | translate }}</div>
+      <p class="help">{{ 'configure.email.recipientsHelp' | translate }}</p>
+    </div>
+    <div class="actions">
+      @if (!readonly()) {
+        <button matButton="outlined" type="button" [disabled]="locked()" (click)="add()">
+          <gk-icon name="add" />{{ 'configure.email.add' | translate }}
+        </button>
+      }
+      @if (agentId() && status()?.enabled) {
+        <button
+          matButton="outlined"
+          type="button"
+          (click)="sendTest()"
+          [disabled]="locked() || testBusy() || !checks().canTest"
+          [matTooltip]="(checks().canTest ? 'configure.email.testHelp' : 'configure.email.testNeedsDaily') | translate"
+        >
+          <gk-icon name="mail" />{{ (testBusy() ? 'configure.email.testSending' : 'configure.email.test') | translate }}
+        </button>
+      }
+    </div>
+  </div>
+  <gk-table
+    [rows]="cfg().recipients"
+    [columns]="columns()"
+    [trackBy]="trackRow"
+    [compact]="true"
+    [emptyText]="'configure.email.empty' | translate"
+  >
+    <ng-template gkCell="address" let-r>
+      <input
+        class="addr"
+        type="email"
+        [class.invalid]="invalid(r)"
+        [disabled]="locked()"
+        placeholder="alice@example.com"
+        [attr.aria-label]="'configure.email.address' | translate"
+        [attr.aria-invalid]="invalid(r) || null"
+        [value]="r.address"
+        (input)="patchRecipient(indexOf(r), { address: $any($event.target).value })"
+      />
+    </ng-template>
+    <ng-template gkCell="daily" let-r>
+      <mat-checkbox
+        [checked]="r.daily"
+        [disabled]="locked()"
+        [matTooltip]="'configure.email.kindHelp.daily' | translate"
+        [attr.aria-label]="'configure.email.kinds.daily' | translate"
+        (change)="setKind(indexOf(r), 'daily', $event.checked)"
+      />
+    </ng-template>
+    <ng-template gkCell="weekly" let-r>
+      <mat-checkbox
+        [checked]="r.weekly"
+        [disabled]="locked()"
+        [matTooltip]="'configure.email.kindHelp.weekly' | translate"
+        [attr.aria-label]="'configure.email.kinds.weekly' | translate"
+        (change)="setKind(indexOf(r), 'weekly', $event.checked)"
+      />
+    </ng-template>
+    <ng-template gkCell="monthly" let-r>
+      <mat-checkbox
+        [checked]="r.monthly"
+        [disabled]="locked()"
+        [matTooltip]="'configure.email.kindHelp.monthly' | translate"
+        [attr.aria-label]="'configure.email.kinds.monthly' | translate"
+        (change)="setKind(indexOf(r), 'monthly', $event.checked)"
+      />
+    </ng-template>
+    <ng-template gkCell="alerts" let-r>
+      <mat-checkbox
+        [checked]="r.alerts"
+        [disabled]="locked()"
+        [matTooltip]="'configure.email.kindHelp.alerts' | translate"
+        [attr.aria-label]="'configure.email.kinds.alerts' | translate"
+        (change)="setKind(indexOf(r), 'alerts', $event.checked)"
+      />
+    </ng-template>
+    <ng-template gkCell="remove" let-r>
+      @if (!readonly()) {
+        <button matIconButton type="button" class="danger" [disabled]="locked()" (click)="remove(indexOf(r))"
+          [matTooltip]="'configure.email.remove' | translate" [attr.aria-label]="'configure.email.remove' | translate">
+          <gk-icon name="close" />
+        </button>
+      }
+    </ng-template>
+  </gk-table>
+</div>
+
+@if (checks().invalid.length) {
+  <p class="err">{{ 'configure.email.invalid' | translate: { list: checks().invalid.join(', ') } }}</p>
+}
+@if (checks().duplicate.length) {
+  <p class="err">{{ 'configure.email.duplicate' | translate: { list: checks().duplicate.join(', ') } }}</p>
+}
+@if (checks().blank) {
+  <p class="help">{{ 'configure.email.blank' | translate: { count: checks().blank } }}</p>
+}
+<div aria-live="polite">
+  @if (testMessage(); as m) {
+    <p class="ok">{{ m }}</p>
+  }
+  @if (testError(); as e) {
+    <p class="err">{{ e }}</p>
+  }
+</div>
+@if (agentId() && status(); as s) {
+  @if (!s.enabled) {
+    <p class="help">
+      {{ (s.configured ? 'configure.email.testUnavailableInactive' : 'configure.email.testUnavailableMissing') | translate }}
+    </p>
+  }
+}

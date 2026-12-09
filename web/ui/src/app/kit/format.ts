@@ -28,6 +28,14 @@ export function fmtNumber(locale: string, v: number | null | undefined, digits =
   return finite(v) ? numberFormat(locale, digits).format(v) : NO_VALUE;
 }
 
+/** fmtSigned renders a number with an explicit + or −, for columns whose unit is in the header. */
+export function fmtSigned(locale: string, v: number | null | undefined, digits = 2): string {
+  if (!finite(v)) return NO_VALUE;
+  const abs = numberFormat(locale, digits).format(Math.abs(v));
+  const zero = Number(v.toFixed(digits)) === 0;
+  return zero ? abs : `${v > 0 ? '+' : '−'}${abs}`;
+}
+
 /** fmtKw renders watts as kW with one decimal. */
 export function fmtKw(locale: string, watts: number | null | undefined, digits = 1): string {
   return finite(watts) ? `${numberFormat(locale, digits).format(watts / 1000)} kW` : NO_VALUE;

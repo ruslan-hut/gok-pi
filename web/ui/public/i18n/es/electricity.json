@@ -1,0 +1,73 @@
+{
+  "electricity": {
+    "lastUpdated": "Precios actualizados",
+    "nextUpdate": "próxima actualización",
+    "apiError": "Error de la fuente de precios: {{error}}",
+    "today": "Hoy",
+    "tomorrow": "Mañana",
+    "yesterday": "Ayer",
+    "noPrices": "Todavía no hay datos de precios.",
+    "stats": {
+      "min": "Mín",
+      "avg": "Media",
+      "max": "Máx"
+    },
+    "windows": {
+      "title": "Ventanas programadas",
+      "type": "Tipo",
+      "window": "Ventana",
+      "avg": "Precio medio",
+      "charge": "Carga ≤ P{{p}}",
+      "discharge": "Descarga ≥ P{{p}}",
+      "active": "Activa",
+      "next": "Siguiente",
+      "empty": "No se ha calculado ninguna programación."
+    },
+    "limits": {
+      "title": "Límites de precio",
+      "charge": "Cargar a",
+      "discharge": "Descargar a",
+      "none": "sin límite",
+      "edit": "Cambiar en Ajustes"
+    },
+    "sessions": {
+      "title": "Sesiones — {{day}}",
+      "battery": "Batería",
+      "charged": "Cargado",
+      "cost": "Coste",
+      "discharged": "Descargado",
+      "revenue": "Ingresos",
+      "net": "Neto",
+      "charging": "cargando",
+      "discharging": "descargando",
+      "empty": "No hay sesiones registradas."
+    },
+    "export": {
+      "title": "Exportar precios",
+      "hint": "Precios horarios en CSV, hasta 90 días.",
+      "range": "Periodo",
+      "download": "Descargar CSV",
+      "needBoth": "Seleccione las fechas de inicio y fin.",
+      "endBeforeStart": "La fecha de fin debe ser posterior a la de inicio.",
+      "tooLong": "El periodo máximo de exportación es de 90 días."
+    },
+    "rail": {
+      "aria": "Precio horario de la electricidad del {{date}} con sesiones de batería programadas y reales",
+      "now": "ahora",
+      "plan": "Plan",
+      "hint": "Pase el cursor por una hora para ver su precio",
+      "chargeWindow": "ventana de carga",
+      "dischargeWindow": "ventana de descarga",
+      "chargeLimit": "carga ≤ {{value}}",
+      "dischargeLimit": "descarga ≥ {{value}}",
+      "planned": {
+        "charge": "Carga programada {{from}}–{{to}} · media {{price}} €/MWh",
+        "discharge": "Descarga programada {{from}}–{{to}} · media {{price}} €/MWh"
+      },
+      "session": {
+        "charge": "Cargado {{from}}–{{to}} · {{energy}} kWh · SoC {{socStart}}→{{socEnd}}%",
+        "discharge": "Descargado {{from}}–{{to}} · {{energy}} kWh · SoC {{socStart}}→{{socEnd}}%"
+      }
+    }
+  }
+}

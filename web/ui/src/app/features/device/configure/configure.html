@@ -1,0 +1,93 @@
+<div class="meta">
+  @if (ctx.agent(); as a) {
+    <span>{{ 'configure.deviceId' | translate }} <code>{{ a.agent.id }}</code></span>
+    @if (a.agent.version) {
+      <span>{{ 'configure.version' | translate }} <code>{{ a.agent.version }}</code></span>
+    }
+  }
+  @if (ctx.config(); as cfg) {
+    <span>{{ 'configure.revision' | translate }} <code>{{ cfg.revision }}</code></span>
+    <span>{{ 'configure.updated' | translate }} <gk-time [value]="cfg.updated_at" /></span>
+  } @else if (!ctx.loading()) {
+    <span>{{ 'configure.noStored' | translate }}</span>
+  }
+</div>
+
+<div class="layout">
+  <nav class="sections" [attr.aria-label]="'configure.sectionsLabel' | translate">
+    @for (item of items(); track item.id) {
+      <a
+        class="section"
+        [class.on]="item.id === active()"
+        [routerLink]="['/devices', ctx.agentId(), 'config', item.id]"
+        [attr.aria-current]="item.id === active() ? 'page' : null"
+      >
+        <gk-icon [name]="item.icon" [size]="20" />
+        <span class="text">
+          <span class="label">{{ item.label }}</span>
+          @if (item.meta) {
+            <span class="hint">{{ item.meta }}</span>
+          }
+        </span>
+        @if (item.dirty) {
+          <span class="dirty" [matTooltip]="'configure.unsavedSection' | translate"></span>
+        }
+      </a>
+    }
+  </nav>
+
+  <section class="panel">
+    @if (ctx.loading()) {
+      <p class="muted">{{ 'common.loading' | translate }}</p>
+    } @else {
+      @if (ctx.error(); as e) {
+        <div class="notice error">{{ e }}</div>
+      }
+      @if (local(); as cfg) {
+        @switch (active()) {
+          @case ('batteries') {
+            <gk-config-batteries [config]="cfg" [disabled]="busy()" [readonly]="ctx.readonly()" (configChange)="change($event)" />
+          }
+          @case ('schedules') {
+            <gk-config-schedules
+              [config]="cfg"
+              [disabled]="busy()"
+              [readonly]="ctx.readonly()"
+              [online]="ctx.online()"
+              [goals]="ctx.agent()?.schedule_goal_reached ?? {}"
+              (configChange)="change($event)"
+              (resetGoal)="ctx.resetGoal($event)"
+            />
+          }
+          @case ('chargers') {
+            <gk-config-chargers [batteryNames]="ctx.batteryNames()" [readonly]="ctx.readonly()" />
+          }
+          @case ('email') {
+            <gk-config-email [config]="cfg" [agentId]="ctx.agentId()" [disabled]="busy()" [readonly]="ctx.readonly()" (configChange)="change($event)" />
+          }
+          @case ('device') {
+            <gk-config-device [config]="cfg" [agent]="ctx.agent()" [disabled]="busy()" (configChange)="change($event)" />
+          }
+          @case ('advanced') {
+            <gk-config-advanced [draft]="ctx.draft()" [disabled]="ctx.saving()" (draftChange)="ctx.setDraft($event)" />
+          }
+        }
+      }
+    }
+  </section>
+</div>
+
+@if (ctx.dirty() && !ctx.readonly()) {
+  <div class="savebar" role="region" [attr.aria-label]="'configure.unsaved' | translate">
+    <span class="what">
+      <span class="dirty"></span>
+      {{ 'configure.unsaved' | translate }}@if (dirtyLabels()) {: {{ dirtyLabels() }}}
+    </span>
+    <button matButton="text" type="button" (click)="ctx.reset()" [disabled]="ctx.saving()">
+      {{ 'common.reset' | translate }}
+    </button>
+    <button matButton="filled" type="button" (click)="ctx.save()" [disabled]="ctx.saving()">
+      <gk-icon name="save" />{{ (ctx.saving() ? 'common.saving' : 'common.save') | translate }}
+    </button>
+  </div>
+}

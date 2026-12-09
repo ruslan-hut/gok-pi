@@ -1,0 +1,32 @@
+{
+  "overview": {
+    "title": "Resumen",
+    "subtitle": "Dispositivos y sesiones del mes",
+    "devices": "Dispositivos",
+    "noAgents": "No hay agentes conectados",
+    "noAgentsText": "Cuando un agente gok-pi se conecte al servidor de control aparecerá aquí. Compruebe que la URL del servidor y el secreto compartido están en la configuración del agente.",
+    "online": "En línea",
+    "offline": "Sin conexión",
+    "lastSeen": "Visto por última vez",
+    "socAria": "{{soc}} por ciento de carga",
+    "socStaleAria": "{{soc}} por ciento de carga, último valor conocido",
+    "flow": {
+      "stale": "Sin datos en directo",
+      "discharge": "Descargando",
+      "charge": "Cargando",
+      "idle": "En reposo"
+    },
+    "summary": {
+      "title": "Balance",
+      "period": "Periodo",
+      "current": "actual",
+      "empty": "No hay sesiones en este periodo.",
+      "device": "Dispositivo",
+      "sessions": "Sesiones",
+      "charge": "Carga",
+      "discharge": "Descarga",
+      "energy": "Energía",
+      "net": "Neto"
+    }
+  }
+}

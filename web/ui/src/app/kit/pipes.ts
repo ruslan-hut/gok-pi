@@ -1,6 +1,6 @@
 import { Pipe, PipeTransform, inject } from '@angular/core';
 import { GK_LOCALE } from './locale';
-import { DateStyle, fmtDate, fmtEur, fmtKw, fmtKwh, fmtNumber, fmtPct } from './format';
+import { DateStyle, fmtDate, fmtEur, fmtKw, fmtKwh, fmtNumber, fmtPct, fmtSigned } from './format';
 
 // Impure so a language switch re-renders values; each transform is a cached
 // Intl call, cheap enough to run on every check.
@@ -45,6 +45,14 @@ export class NumPipe implements PipeTransform {
   }
 }
 
+@Pipe({ name: 'signed', pure: false })
+export class SignedPipe implements PipeTransform {
+  private readonly locale = inject(GK_LOCALE);
+  transform(v: number | null | undefined, digits = 2): string {
+    return fmtSigned(this.locale(), v, digits);
+  }
+}
+
 @Pipe({ name: 'gkDate', pure: false })
 export class DatePipe implements PipeTransform {
   private readonly locale = inject(GK_LOCALE);
@@ -57,4 +65,4 @@ export class DatePipe implements PipeTransform {
   }
 }
 
-export const FORMAT_PIPES = [KwPipe, KwhPipe, EurPipe, PctPipe, NumPipe, DatePipe] as const;
+export const FORMAT_PIPES = [KwPipe, KwhPipe, EurPipe, PctPipe, NumPipe, SignedPipe, DatePipe] as const;

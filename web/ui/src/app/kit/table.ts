@@ -30,6 +30,12 @@ export interface TableColumn {
 /** Cell provides the template for one column: `<ng-template gkCell="energy" let-row>`. */
 @Directive({ selector: 'ng-template[gkCell]' })
 export class Cell {
+  // Rows are typed by the caller's column template, not by the directive.
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  static ngTemplateContextGuard(_dir: Cell, ctx: unknown): ctx is { $implicit: any } {
+    return true;
+  }
+
   readonly key = input.required<string>({ alias: 'gkCell' });
   readonly template = inject<TemplateRef<{ $implicit: unknown }>>(TemplateRef);
 }

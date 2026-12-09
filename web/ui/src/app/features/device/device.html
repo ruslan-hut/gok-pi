@@ -26,7 +26,7 @@
   </nav>
 
   <router-outlet />
-} @else {
+} @else if (ctx.agentsLoaded()) {
   <gk-empty icon="search_off" [title]="'device.notFound' | translate">
     {{ 'device.notFoundText' | translate }}
     <a routerLink="/overview">{{ 'device.toOverview' | translate }}</a>

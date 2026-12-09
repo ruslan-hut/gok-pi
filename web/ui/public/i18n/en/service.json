@@ -1,0 +1,70 @@
+{
+  "service": {
+    "loginRequired": "Sign in to use this action.",
+    "agent": {
+      "title": "Agent process",
+      "id": "Agent ID",
+      "hostname": "Hostname",
+      "version": "Version",
+      "env": "Environment",
+      "lastContact": "Last contact",
+      "lastTelemetry": "Last telemetry",
+      "frames": "Telemetry frames",
+      "spoolPending": "Waiting to deliver",
+      "spoolDelivered": "Delivered / recorded",
+      "lastDelivery": "Last delivery",
+      "flushErrors": "Flush errors",
+      "lastError": "Last delivery error",
+      "restart": "Restart agent",
+      "sending": "Sending…",
+      "restartTitle": "Restart the agent?",
+      "restartConfirm": "The agent service on the device restarts and is off the air for a few seconds. Schedules and overrides are re-applied on reconnect.",
+      "restartHelp": "Restarts the agent service on the device. Schedules and overrides are re-applied from the control server on reconnect; buffered telemetry is replayed, so no history is lost. Use it when the agent is reachable but misbehaving — new versions arrive on their own through the updater.",
+      "restartRequested": "Restart requested. The agent drops off and reconnects within a few seconds.",
+      "offline": "The agent is offline. It cannot be restarted from here."
+    },
+    "scan": {
+      "title": "Find battery",
+      "intro": "Sweeps an address range from the device, looking for a host that answers as the battery. Use it when the battery stops responding: it tells a battery that moved to a new DHCP lease from one that is off the air. Read-only — it reads the battery's status and changes nothing.",
+      "battery": "Battery",
+      "anyBattery": "Select a battery…",
+      "range": "Address range",
+      "rangePlaceholder": "the battery's own subnet",
+      "scan": "Scan",
+      "scanning": "Scanning…",
+      "help": "Leave the range empty to sweep the /24 around the configured address. Accepts",
+      "busyHint": "A full /24 takes a few seconds; a range where many hosts answer takes longer.",
+      "offline": "The agent is offline. The scan runs on the device.",
+      "notFound": "No battery answered on {{range}}. It is not on this range — check power and cabling, or try another range.",
+      "moved": "Found at {{address}}, which is not the configured address. Update the battery URL in Configuration to point at it.",
+      "atConfigured": "The battery answered at its configured address. Whatever is wrong is not the address.",
+      "summary": "{{battery}} · swept {{scanned}} addresses on {{range}} port {{port}} · {{responded}} answered · {{seconds}} s",
+      "truncated": "stopped early",
+      "address": "Address",
+      "response": "Response",
+      "latency": "Latency",
+      "configured": "configured",
+      "portOpen": "port open",
+      "noResponse": "no response"
+    },
+    "logs": {
+      "title": "Logs",
+      "stream": "Log stream",
+      "lines": "Lines",
+      "lineCount": "{{count}} lines",
+      "streams": {
+        "agent": "Agent",
+        "updater": "Autoupdater"
+      },
+      "offline": "The agent is offline. Logs cannot be fetched.",
+      "empty": "No logs available"
+    },
+    "status": {
+      "title": "Last status message",
+      "frozen": "Frozen",
+      "freeze": "Freeze",
+      "resume": "Resume",
+      "empty": "No status messages received yet"
+    }
+  }
+}

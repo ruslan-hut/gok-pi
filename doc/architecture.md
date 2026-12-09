@@ -50,7 +50,7 @@ remote/server/       control server: agent/UI WS, REST, config store, sessions,
                      chargers, alerts, price limits, telemetry history
   email/             Brevo daily/weekly/monthly reports
   sessiondb/         SQLite session and schedule storage
-web/ui/              React dashboard (Vite)
+web/ui/              Angular dashboard (src/app/kit: shared UI building blocks)
 ```
 
 ## Agent
@@ -118,7 +118,7 @@ Adding a driver:
 1. Create `battery/driver/<name>/` implementing `driver.Driver`.
 2. Call `driver.Register("<name>", constructor)` in its `init()`.
 3. Blank-import `_ "gok-pi/battery/driver/<name>"` in `cmd/gok/main.go`.
-4. Add the matching `<option>` in `web/ui/src/components/config/BatteryConfigForm.tsx`.
+4. Add the driver to `DRIVERS` in `web/ui/src/app/features/device/configure/config-model.ts`.
 
 The Sonnen driver maps these to `/status`, `/setpoint/{charge,discharge}/{W}`
 and `/configurations?EM_OperatingMode=1|2`. Transient failures are retried with

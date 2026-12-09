@@ -1,0 +1,154 @@
+<div class="head">
+  <div>
+    <h2>{{ 'configure.sections.schedules' | translate }}</h2>
+    <p class="intro">
+      {{ 'configure.schedules.intro' | translate }}
+      @if (config().timezone) {
+        {{ 'configure.schedules.timezone' | translate: { tz: config().timezone } }}
+      }
+    </p>
+  </div>
+  @if (!readonly()) {
+    <button matButton="outlined" type="button" (click)="add()" [disabled]="disabled()">
+      <gk-icon name="add" />{{ 'configure.schedules.add' | translate }}
+    </button>
+  }
+</div>
+
+@if (editing(); as s) {
+  <div class="card item editor">
+    <div class="item-head">
+      <h3>{{ s.name || s.battery_name || ('configure.schedules.unnamed' | translate) }}</h3>
+      <span class="spacer"></span>
+      <button matButton="text" type="button" (click)="selected.set(null)">
+        <gk-icon name="close" />{{ 'common.close' | translate }}
+      </button>
+    </div>
+    @let i = selected()!;
+    <div class="form-grid">
+      <mat-form-field>
+        <mat-label>{{ 'configure.schedules.name' | translate }}</mat-label>
+        <input matInput [disabled]="disabled()" [placeholder]="'configure.schedules.namePlaceholder' | translate"
+          [ngModel]="s.name ?? ''" (ngModelChange)="patch(i, { name: $event })" />
+      </mat-form-field>
+      <mat-form-field>
+        <mat-label>{{ 'configure.schedules.type' | translate }}</mat-label>
+        <mat-select required [disabled]="disabled()" [value]="s.type || 'discharge'" (valueChange)="patch(i, { type: $event })">
+          <mat-option value="discharge">{{ 'configure.schedules.discharge' | translate }}</mat-option>
+          <mat-option value="charge">{{ 'configure.schedules.charge' | translate }}</mat-option>
+        </mat-select>
+      </mat-form-field>
+      <mat-form-field>
+        <mat-label>{{ 'configure.schedules.battery' | translate }}</mat-label>
+        <mat-select required [disabled]="disabled()" [value]="s.battery_name" (valueChange)="patch(i, { battery_name: $event })">
+          <mat-option value="">{{ 'configure.schedules.selectBattery' | translate }}</mat-option>
+          @for (name of batteryNames(); track name) {
+            <mat-option [value]="name">{{ name }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+      <mat-form-field>
+        <mat-label>{{ 'configure.schedules.start' | translate }}</mat-label>
+        <input matInput type="time" required [disabled]="disabled()"
+          [ngModel]="s.start_time" (ngModelChange)="patch(i, { start_time: $event })" />
+      </mat-form-field>
+      <mat-form-field>
+        <mat-label>{{ 'configure.schedules.stop' | translate }}</mat-label>
+        <input matInput type="time" required [disabled]="disabled()"
+          [ngModel]="s.stop_time" (ngModelChange)="patch(i, { stop_time: $event })" />
+      </mat-form-field>
+      <mat-form-field>
+        <mat-label>{{ 'configure.schedules.power' | translate }}</mat-label>
+        <input matInput type="number" min="0" step="1" required [disabled]="disabled()"
+          [ngModel]="s.power_limit" (ngModelChange)="patch(i, { power_limit: num($event) })" />
+        <span matTextSuffix>W</span>
+      </mat-form-field>
+      <mat-form-field>
+        <mat-label>{{ 'configure.schedules.soc' | translate }}</mat-label>
+        <input matInput type="number" min="0" max="100" step="0.1" required [disabled]="disabled()"
+          [ngModel]="s.soc_limit" (ngModelChange)="patch(i, { soc_limit: num($event) })" />
+        <span matTextSuffix>%</span>
+      </mat-form-field>
+    </div>
+  </div>
+}
+
+<div class="card card-flush">
+  <gk-table
+    [rows]="rows()"
+    [columns]="columns()"
+    [trackBy]="trackRow"
+    [rowClass]="rowClass"
+    [clickable]="true"
+    [emptyText]="'configure.schedules.empty' | translate"
+    (rowClick)="select($event)"
+  >
+    <ng-template gkCell="name" let-r>
+      <span class="name">{{ r.s.name || ('configure.schedules.unnamed' | translate) }}</span>
+    </ng-template>
+    <ng-template gkCell="type" let-r>
+      <gk-badge [status]="r.s.type === 'charge' ? 'charge' : 'discharge'">
+        {{ (r.s.type === 'charge' ? 'configure.schedules.charge' : 'configure.schedules.discharge') | translate }}
+      </gk-badge>
+    </ng-template>
+    <ng-template gkCell="battery" let-r>{{ r.s.battery_name || '—' }}</ng-template>
+    <ng-template gkCell="window" let-r><span class="num">{{ r.s.start_time }}–{{ r.s.stop_time }}</span></ng-template>
+    <ng-template gkCell="power" let-r>{{ r.s.power_limit }}</ng-template>
+    <ng-template gkCell="soc" let-r>{{ r.s.soc_limit }}</ng-template>
+    <ng-template gkCell="enabled" let-r>
+      <mat-slide-toggle
+        [checked]="r.s.enabled"
+        [disabled]="disabled()"
+        (click)="$event.stopPropagation()"
+        (change)="patch(r.i, { enabled: $event.checked })"
+        [attr.aria-label]="'common.enabled' | translate"
+      />
+    </ng-template>
+    <ng-template gkCell="once" let-r>
+      <mat-slide-toggle
+        [checked]="r.s.run_once ?? false"
+        [disabled]="disabled()"
+        (click)="$event.stopPropagation()"
+        (change)="patch(r.i, { run_once: $event.checked })"
+        [attr.aria-label]="'configure.schedules.runOnce' | translate"
+      />
+    </ng-template>
+    <ng-template gkCell="goal" let-r>
+      @if (goalAt(r.s); as at) {
+        <span class="goal">
+          <gk-badge status="ok" [matTooltip]="at | gkDate">
+            {{ 'configure.schedules.goalReached' | translate: { time: (at | gkDate: 'time') } }}
+          </gk-badge>
+          @if (!readonly()) {
+            <button
+              matButton="text"
+              type="button"
+              [disabled]="!online()"
+              (click)="$event.stopPropagation(); resetGoal.emit(r.s.name)"
+              [matTooltip]="(online() ? 'configure.schedules.resetGoalHelp' : 'configure.schedules.resetGoalOffline') | translate"
+            >
+              <gk-icon name="restart_alt" />{{ 'configure.schedules.resetGoal' | translate }}
+            </button>
+          }
+        </span>
+      } @else {
+        <span class="muted">—</span>
+      }
+    </ng-template>
+    <ng-template gkCell="actions" let-r>
+      <span class="row-actions">
+        <button matIconButton type="button" (click)="$event.stopPropagation(); select(r)"
+          [matTooltip]="'common.edit' | translate" [attr.aria-label]="'common.edit' | translate">
+          <gk-icon name="edit" />
+        </button>
+        @if (!readonly()) {
+          <button matIconButton type="button" class="danger" [disabled]="disabled()"
+            (click)="$event.stopPropagation(); remove(r.i)"
+            [matTooltip]="'configure.schedules.remove' | translate" [attr.aria-label]="'configure.schedules.remove' | translate">
+            <gk-icon name="delete" />
+          </button>
+        }
+      </span>
+    </ng-template>
+  </gk-table>
+</div>

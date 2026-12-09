@@ -1,0 +1,70 @@
+{
+  "service": {
+    "loginRequired": "Inicie sesión para usar esta acción.",
+    "agent": {
+      "title": "Proceso del agente",
+      "id": "ID del agente",
+      "hostname": "Nombre de host",
+      "version": "Versión",
+      "env": "Entorno",
+      "lastContact": "Último contacto",
+      "lastTelemetry": "Última telemetría",
+      "frames": "Lecturas de telemetría",
+      "spoolPending": "Pendientes de entrega",
+      "spoolDelivered": "Entregadas / registradas",
+      "lastDelivery": "Última entrega",
+      "flushErrors": "Errores de envío",
+      "lastError": "Último error de entrega",
+      "restart": "Reiniciar agente",
+      "sending": "Enviando…",
+      "restartTitle": "¿Reiniciar el agente?",
+      "restartConfirm": "El servicio del agente se reinicia en el dispositivo y queda sin conexión unos segundos. Los horarios y las órdenes manuales se vuelven a aplicar al reconectar.",
+      "restartHelp": "Reinicia el servicio del agente en el dispositivo. Los horarios y las órdenes manuales se vuelven a aplicar desde el servidor al reconectar; la telemetría almacenada se reenvía, así que no se pierde historial. Úselo cuando el agente responde pero funciona mal: las versiones nuevas llegan solas mediante el actualizador.",
+      "restartRequested": "Reinicio solicitado. El agente se desconecta y vuelve en unos segundos.",
+      "offline": "El agente está sin conexión. No se puede reiniciar desde aquí."
+    },
+    "scan": {
+      "title": "Buscar batería",
+      "intro": "Recorre un rango de direcciones desde el dispositivo buscando un equipo que responda como la batería. Úselo cuando la batería deja de responder: distingue una batería que cambió de concesión DHCP de una que está fuera de servicio. Solo lectura: lee el estado de la batería y no cambia nada.",
+      "battery": "Batería",
+      "anyBattery": "Elija una batería…",
+      "range": "Rango de direcciones",
+      "rangePlaceholder": "la subred de la batería",
+      "scan": "Buscar",
+      "scanning": "Buscando…",
+      "help": "Deje el rango vacío para recorrer la /24 de la dirección configurada. Admite",
+      "busyHint": "Una /24 completa tarda unos segundos; un rango donde responden muchos equipos tarda más.",
+      "offline": "El agente está sin conexión. La búsqueda se ejecuta en el dispositivo.",
+      "notFound": "Ninguna batería respondió en {{range}}. No está en este rango: revise la alimentación y el cableado, o pruebe otro rango.",
+      "moved": "Encontrada en {{address}}, que no es la dirección configurada. Actualice la URL de la batería en Configuración.",
+      "atConfigured": "La batería respondió en su dirección configurada. El problema no es la dirección.",
+      "summary": "{{battery}} · {{scanned}} direcciones en {{range}} puerto {{port}} · {{responded}} respondieron · {{seconds}} s",
+      "truncated": "detenida antes de terminar",
+      "address": "Dirección",
+      "response": "Respuesta",
+      "latency": "Latencia",
+      "configured": "configurada",
+      "portOpen": "puerto abierto",
+      "noResponse": "sin respuesta"
+    },
+    "logs": {
+      "title": "Registros",
+      "stream": "Registro",
+      "lines": "Líneas",
+      "lineCount": "{{count}} líneas",
+      "streams": {
+        "agent": "Agente",
+        "updater": "Actualizador"
+      },
+      "offline": "El agente está sin conexión. No se pueden obtener los registros.",
+      "empty": "No hay registros"
+    },
+    "status": {
+      "title": "Último mensaje de estado",
+      "frozen": "Congelado",
+      "freeze": "Congelar",
+      "resume": "Reanudar",
+      "empty": "Aún no se ha recibido ningún mensaje de estado"
+    }
+  }
+}

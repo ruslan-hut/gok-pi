@@ -29,7 +29,13 @@ td {
   white-space: nowrap;
 }
 
+/* Headers may wrap ("Power limit, W") so long labels do not push the row
+   actions out of view; cells stay on one line. */
 th {
+  white-space: normal;
+  line-height: var(--leading-tight);
+  padding-top: 6px;
+  padding-bottom: 6px;
   position: sticky;
   top: 0;
   z-index: 1;
@@ -73,6 +79,15 @@ tbody tr:last-child td {
 
 .cards {
   display: none;
+}
+
+/* rowClass hooks: "selected" marks the row whose details are open */
+tr.selected td {
+  background: var(--color-selected);
+}
+
+.row-card.selected {
+  border-color: var(--color-primary);
 }
 
 .pager {

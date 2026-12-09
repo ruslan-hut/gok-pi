@@ -1,0 +1,17 @@
+{
+  "settings": {
+    "subtitle": "Settings that apply to every site",
+    "limits": {
+      "title": "Price limits",
+      "intro": "Automatic schedules only charge below the charge limit and only discharge above the discharge limit. Leave a field empty for no limit.",
+      "charge": "Maximum charge price",
+      "discharge": "Minimum discharge price",
+      "chargeHint": "Charge windows above this price are skipped",
+      "dischargeHint": "Discharge windows below this price are skipped",
+      "noLimit": "No limit",
+      "save": "Save limits",
+      "saved": "Price limits saved",
+      "loginToEdit": "Sign in to change the limits."
+    }
+  }
+}

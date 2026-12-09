@@ -1,0 +1,97 @@
+<div class="grid">
+  <section class="card agent">
+    <div class="card-header">
+      <h2 class="card-title">{{ 'service.agent.title' | translate }}</h2>
+    </div>
+    @if (ctx.agent(); as a) {
+      <div class="kv-grid">
+        <div class="kv">
+          <span class="k">{{ 'service.agent.id' | translate }}</span>
+          <span class="v small">{{ a.agent.id }}</span>
+        </div>
+        <div class="kv">
+          <span class="k">{{ 'service.agent.hostname' | translate }}</span>
+          <span class="v small">{{ a.agent.hostname || '—' }}</span>
+        </div>
+        <div class="kv">
+          <span class="k">{{ 'service.agent.version' | translate }}</span>
+          <span class="v small">{{ a.agent.version || '—' }}</span>
+        </div>
+        <div class="kv">
+          <span class="k">{{ 'service.agent.env' | translate }}</span>
+          <span class="v small">{{ a.agent.env || '—' }}</span>
+        </div>
+        <div class="kv">
+          <span class="k">{{ 'service.agent.lastContact' | translate }}</span>
+          <span class="v small"><gk-time [value]="a.last_seen" /></span>
+        </div>
+        <div class="kv">
+          <span class="k">{{ 'service.agent.lastTelemetry' | translate }}</span>
+          <span class="v small"><gk-time [value]="a.last_telemetry_at" /></span>
+        </div>
+        <div class="kv">
+          <span class="k">{{ 'service.agent.frames' | translate }}</span>
+          <span class="v small">{{ a.telemetry_frames | num }}</span>
+        </div>
+        @if (a.spool; as s) {
+          <div class="kv">
+            <span class="k">{{ 'service.agent.spoolPending' | translate }}</span>
+            <span class="v small">{{ s.pending | num }}</span>
+          </div>
+          <div class="kv">
+            <span class="k">{{ 'service.agent.spoolDelivered' | translate }}</span>
+            <span class="v small">{{ s.delivered | num }} / {{ s.appended | num }}</span>
+          </div>
+          @if (s.last_delivery_at) {
+            <div class="kv">
+              <span class="k">{{ 'service.agent.lastDelivery' | translate }}</span>
+              <span class="v small"><gk-time [value]="s.last_delivery_at" /></span>
+            </div>
+          }
+          @if (s.flush_errors) {
+            <div class="kv">
+              <span class="k">{{ 'service.agent.flushErrors' | translate }}</span>
+              <span class="v small">{{ s.flush_errors | num }}</span>
+            </div>
+          }
+        }
+      </div>
+      @if (a.spool?.last_error; as e) {
+        <div class="notice error">{{ 'service.agent.lastError' | translate }}: <span class="mono">{{ e }}</span></div>
+      }
+    }
+
+    <div class="restart">
+      <div class="row">
+        <button
+          matButton="outlined"
+          class="danger"
+          type="button"
+          (click)="restart()"
+          [disabled]="ctx.readonly() || !ctx.online() || restarting()"
+        >
+          <gk-icon [name]="restarting() ? 'hourglass_empty' : 'restart_alt'" [size]="18" />
+          {{ (restarting() ? 'service.agent.sending' : 'service.agent.restart') | translate }}
+        </button>
+      </div>
+      <p class="muted help">{{ 'service.agent.restartHelp' | translate }}</p>
+      @if (ctx.readonly()) {
+        <div class="notice">{{ 'service.loginRequired' | translate }}</div>
+      } @else if (!ctx.online()) {
+        <div class="notice warning">{{ 'service.agent.offline' | translate }}</div>
+      }
+      <div aria-live="polite">
+        @if (restartMessage(); as m) {
+          <div class="notice ok">{{ m | translate }}</div>
+        }
+        @if (restartError(); as e) {
+          <div class="notice error">{{ e }}</div>
+        }
+      </div>
+    </div>
+  </section>
+
+  <gk-battery-scan class="scan" />
+  <gk-log-viewer class="wide" />
+  <gk-status-message class="wide" />
+</div>

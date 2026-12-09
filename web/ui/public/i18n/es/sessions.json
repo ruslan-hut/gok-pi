@@ -1,0 +1,59 @@
+{
+  "sessions": {
+    "title": "Sesiones",
+    "subtitle": "Sesiones de carga y descarga registradas por el servidor de control",
+    "found": "{{count}} sesiones encontradas",
+    "empty": "Ninguna sesión coincide con los filtros.",
+    "stats": {
+      "size": "Tamaño de la base de datos",
+      "total": "Sesiones",
+      "open": "Abiertas",
+      "range": "Intervalo",
+      "now": "ahora"
+    },
+    "filter": {
+      "device": "Dispositivo",
+      "allDevices": "Todos los dispositivos",
+      "type": "Tipo",
+      "allTypes": "Todos los tipos",
+      "status": "Estado",
+      "allStatuses": "Todas",
+      "dates": "Fechas",
+      "clear": "Quitar filtros"
+    },
+    "type": {
+      "charge": "Carga",
+      "discharge": "Descarga"
+    },
+    "status": {
+      "open": "Abierta",
+      "closed": "Cerrada"
+    },
+    "col": {
+      "battery": "Batería",
+      "type": "Tipo",
+      "device": "Dispositivo",
+      "started": "Inicio",
+      "duration": "Duración",
+      "energy": "Energía",
+      "soc": "SoC",
+      "cost": "Coste",
+      "status": "Estado"
+    },
+    "detail": {
+      "type": "Tipo",
+      "device": "Dispositivo",
+      "started": "Inicio",
+      "ended": "Fin",
+      "duration": "Duración",
+      "energy": "Energía",
+      "avgPower": "Potencia media",
+      "peakPower": "Potencia máxima",
+      "socStart": "SoC al inicio",
+      "socEnd": "SoC al final",
+      "avgPrice": "Precio medio",
+      "cost": "Coste",
+      "samples": "Muestras"
+    }
+  }
+}

@@ -1,0 +1,107 @@
+<gk-page-header [title]="'overview.title' | translate" [subtitle]="'overview.subtitle' | translate" />
+
+<section class="block">
+  <h2 class="section-label">{{ 'overview.devices' | translate }}</h2>
+  @if (devices().length === 0) {
+    <div class="card">
+      <gk-empty icon="cloud_off" [title]="'overview.noAgents' | translate">
+        {{ 'overview.noAgentsText' | translate }}
+      </gk-empty>
+    </div>
+  } @else {
+    <div class="grid">
+      @for (d of devices(); track d.id) {
+        <a class="card device" [routerLink]="['/devices', d.id, 'monitor']">
+          <div class="head">
+            <span class="name">{{ d.label }}</span>
+            <gk-badge [status]="d.online ? 'ok' : 'offline'" [dot]="true">
+              {{ (d.online ? 'overview.online' : 'overview.offline') | translate }}
+            </gk-badge>
+          </div>
+          <div class="meta">
+            @if (d.env) {
+              <span>{{ d.env }}</span>
+            }
+            @if (d.board; as b) {
+              @if (b.underVoltage) {
+                <gk-badge status="fault" [matTooltip]="b.title">
+                  <gk-icon name="bolt" [size]="14" />{{ 'board.underVoltage' | translate }}
+                </gk-badge>
+              }
+              <gk-badge [status]="b.level" [matTooltip]="b.title">
+                <gk-icon name="device_thermostat" [size]="14" />{{ b.temp }}
+              </gk-badge>
+            }
+            @if (!d.online) {
+              <span>{{ 'overview.lastSeen' | translate }} <gk-time [value]="d.lastSeen" /></span>
+            }
+          </div>
+
+          @for (b of d.batteries; track b.name) {
+            <div class="battery" [class.stale]="b.flow === 'stale'">
+              <div class="top">
+                <span class="bname">{{ b.name }}</span>
+                <span class="num">{{ b.soc | pct }}</span>
+              </div>
+              <div
+                class="track"
+                role="img"
+                [attr.aria-label]="
+                  (b.flow === 'stale' ? 'overview.socStaleAria' : 'overview.socAria') | translate: { soc: (b.soc | num) }
+                "
+              >
+                <div [class]="'fill ' + b.flow" [style.width.%]="b.soc"></div>
+              </div>
+              <div class="state">
+                <gk-badge [status]="flowStatus[b.flow]">{{ 'overview.flow.' + b.flow | translate }}</gk-badge>
+                @if (b.power > 0) {
+                  <span class="num">{{ b.power | kw }}</span>
+                }
+              </div>
+            </div>
+          }
+          <small class="id muted">{{ d.id }}</small>
+        </a>
+      }
+    </div>
+  }
+</section>
+
+<section class="card card-flush block">
+  <div class="card-header">
+    <h2 class="card-title">{{ 'overview.summary.title' | translate }}</h2>
+    <mat-form-field class="period">
+      <mat-label>{{ 'overview.summary.period' | translate }}</mat-label>
+      <mat-select [value]="monthIdx()" (valueChange)="monthIdx.set($event)">
+        @for (m of months(); track m.from; let i = $index) {
+          <mat-option [value]="i">
+            {{ m.label }}@if (i === 0) {
+              {{ ' ' }}({{ 'overview.summary.current' | translate }})
+            }
+          </mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+  </div>
+  <gk-table
+    [rows]="stats()"
+    [columns]="columns()"
+    [trackBy]="trackStat"
+    [loading]="statsLoading()"
+    [emptyText]="'overview.summary.empty' | translate"
+  >
+    <ng-template gkCell="device" let-row>
+      <a [routerLink]="['/devices', stat(row).agent_id, 'monitor']" [matTooltip]="stat(row).agent_id">
+        {{ label(stat(row).agent_id) }}
+      </a>
+    </ng-template>
+    <ng-template gkCell="total_energy_wh" let-row>{{ kwh(stat(row).total_energy_wh) | num: 1 }}</ng-template>
+    <ng-template gkCell="net_cost_eur" let-row>
+      @if (stat(row).net_cost_eur !== 0) {
+        <span [class]="stat(row).net_cost_eur < 0 ? 'neg' : 'pos'">{{ stat(row).net_cost_eur > 0 ? '+' : '' }}{{ stat(row).net_cost_eur | num: 2 }}</span>
+      } @else {
+        —
+      }
+    </ng-template>
+  </gk-table>
+</section>

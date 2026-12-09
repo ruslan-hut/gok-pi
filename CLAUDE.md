@@ -27,13 +27,21 @@ go build -o controlserver ./cmd/controlserver
 go build -o agentupdater ./cmd/agentupdater
 ```
 
-### Web UI (React dashboard)
+### Web UI (Angular dashboard)
 ```bash
 cd web/ui
 npm install
-npm run dev      # Development (localhost:5173, proxies to Go server at :8080)
-npm run build    # Production build to dist/
+npm run dev      # ng serve on localhost:5173, proxies /api (and the /api/ui WebSocket) to :8080
+npm run build    # Production build to dist/gok-ui/browser
+npm run icons    # Rebuild public/icons.svg after adding a name to scripts/icons.txt
 ```
+Angular 22 + Material, zoneless, signals, en/es via ngx-translate (strings in
+`public/i18n/<lang>/<part>.json`, one part per feature). App-independent building
+blocks (shell, table, badge, page header, segmented, date range, formatters) live
+in `src/app/kit` and must not import app code; they are meant to move to a library
+shared with evsys-front. Every page has a URL: `/overview`, `/electricity`,
+`/sessions`, `/settings`, `/devices/<id>/{monitor,config/<section>,service}`. The
+control server serves `index.html` for client routes (`remote/server/static.go`).
 
 ### Cross-compile agent for Raspberry Pi (ARM64)
 ```bash
@@ -113,7 +121,7 @@ Adding a new driver:
 1. Create package `battery/driver/<name>/` implementing `driver.Driver`
 2. Call `driver.Register("<name>", constructor)` in its `init()`
 3. Add blank import `_ "gok-pi/battery/driver/<name>"` in `cmd/gok/main.go`
-4. Add corresponding `<option>` in the Web UI driver select (`web/ui/src/components/config/BatteryConfigForm.tsx`)
+4. Add the driver to `DRIVERS` in the Web UI (`web/ui/src/app/features/device/configure/config-model.ts`)
 
 The driver options in the UI must match the registered driver names in the backend.
 

@@ -1,0 +1,139 @@
+<gk-page-header [title]="'nav.electricity' | translate">
+  <div gkPageSub class="meta">
+    @if (state(); as s) {
+      <span>{{ 'electricity.lastUpdated' | translate }} <gk-time [value]="s.last_updated" /></span>
+      <span>{{ 'electricity.nextUpdate' | translate }} <gk-time [value]="s.next_update" /></span>
+    } @else if (loading()) {
+      <span>{{ 'common.loading' | translate }}</span>
+    }
+  </div>
+  <button matButton="outlined" type="button" (click)="load()" [disabled]="loading()">
+    <gk-icon name="refresh" [size]="18" />{{ 'common.refresh' | translate }}
+  </button>
+</gk-page-header>
+
+<div class="stack">
+  @if (error(); as e) {
+    <div class="notice error">{{ e }}</div>
+  }
+  @if (state()?.last_error; as e) {
+    <div class="notice error">{{ 'electricity.apiError' | translate: { error: e } }}</div>
+  }
+
+  @if (state(); as s) {
+    <div class="limits card">
+      <span class="section-label">{{ 'electricity.limits.title' | translate }}</span>
+      <span>
+        {{ 'electricity.limits.charge' | translate }}
+        <strong class="num">
+          @if (s.price_limits.charge_limit_eur_mwh > 0) {
+            ≤ {{ s.price_limits.charge_limit_eur_mwh | num: 1 }} €/MWh
+          } @else {
+            {{ 'electricity.limits.none' | translate }}
+          }
+        </strong>
+      </span>
+      <span>
+        {{ 'electricity.limits.discharge' | translate }}
+        <strong class="num">
+          @if (s.price_limits.discharge_limit_eur_mwh > 0) {
+            ≥ {{ s.price_limits.discharge_limit_eur_mwh | num: 1 }} €/MWh
+          } @else {
+            {{ 'electricity.limits.none' | translate }}
+          }
+        </strong>
+      </span>
+      <span class="spacer"></span>
+      <a routerLink="/settings">{{ 'electricity.limits.edit' | translate }}</a>
+    </div>
+
+    @if (s.today; as d) {
+      <gk-day-card
+        [label]="'electricity.today' | translate"
+        [data]="d"
+        [limits]="s.price_limits"
+        [sessions]="today()?.sessions ?? []"
+        [isToday]="true"
+      />
+    }
+    @if (s.tomorrow; as d) {
+      <gk-day-card [label]="'electricity.tomorrow' | translate" [data]="d" [limits]="s.price_limits" />
+    }
+    @if (!s.today && !s.tomorrow) {
+      <div class="card">
+        <gk-empty icon="electric_bolt">{{ 'electricity.noPrices' | translate }}</gk-empty>
+      </div>
+    }
+  }
+
+  @if (sessError(); as e) {
+    <div class="notice error">{{ e }}</div>
+  }
+
+  <div class="lower">
+    <div class="days">
+      @if (today(); as t) {
+        <ng-container *ngTemplateOutlet="summaryCard; context: { $implicit: t.summaries, label: 'electricity.today' }" />
+      }
+      @if (yesterday(); as y) {
+        @if (y.summaries.length) {
+          <ng-container *ngTemplateOutlet="summaryCard; context: { $implicit: y.summaries, label: 'electricity.yesterday' }" />
+        }
+      }
+    </div>
+
+    <section class="card export">
+      <div class="card-header">
+        <h2 class="card-title">{{ 'electricity.export.title' | translate }}</h2>
+      </div>
+      <p class="secondary">{{ 'electricity.export.hint' | translate }}</p>
+      <gk-date-range
+        [label]="'electricity.export.range' | translate"
+        [(start)]="exportStart"
+        [(end)]="exportEnd"
+        [max]="exportMax"
+      />
+      @if (exportError(); as e) {
+        <div class="notice error">{{ e | translate }}</div>
+      }
+      <div>
+        <button matButton="outlined" type="button" (click)="exportCsv()">
+          <gk-icon name="download" [size]="18" />{{ 'electricity.export.download' | translate }}
+        </button>
+      </div>
+    </section>
+  </div>
+</div>
+
+<ng-template #summaryCard let-summaries let-label="label">
+  <section class="card card-flush">
+    <div class="card-header">
+      <h2 class="card-title">{{ 'electricity.sessions.title' | translate: { day: (label | translate) } }}</h2>
+    </div>
+    <gk-table
+      [rows]="summaries"
+      [columns]="summaryColumns()"
+      [trackBy]="trackSummary"
+      [emptyText]="'electricity.sessions.empty' | translate"
+    >
+      <ng-template gkCell="battery_name" let-r>
+        <span class="battery">
+          {{ summary(r).battery_name }}
+          @if (summary(r).active_charge) {
+            <gk-badge status="charge" [dot]="true">{{ 'electricity.sessions.charging' | translate }}</gk-badge>
+          }
+          @if (summary(r).active_discharge) {
+            <gk-badge status="discharge" [dot]="true">{{ 'electricity.sessions.discharging' | translate }}</gk-badge>
+          }
+        </span>
+      </ng-template>
+      <ng-template gkCell="charge_energy_wh" let-r>{{ energy(summary(r).charge_energy_wh) }}</ng-template>
+      <ng-template gkCell="charge_cost_eur" let-r>{{ money(summary(r).charge_cost_eur) }}</ng-template>
+      <ng-template gkCell="discharge_energy_wh" let-r>{{ energy(summary(r).discharge_energy_wh) }}</ng-template>
+      <ng-template gkCell="discharge_cost_eur" let-r>{{ money(summary(r).discharge_cost_eur) }}</ng-template>
+      <ng-template gkCell="net_cost_eur" let-r>
+        <span [class.neg]="summary(r).net_cost_eur < 0" [class.pos]="summary(r).net_cost_eur > 0">{{ signed(summary(r).net_cost_eur) }}</span>
+      </ng-template>
+    </gk-table>
+  </section>
+</ng-template>

@@ -35,8 +35,10 @@ export const appConfig: ApplicationConfig = {
     { provide: GK_LOCALE, useFactory: () => inject(Language).locale },
     { provide: GK_LABELS, useFactory: () => inject(Language).kitLabels },
     provideAppInitializer(async () => {
-      await inject(Language).init();
-      inject(Agents).start();
+      const language = inject(Language);
+      const agents = inject(Agents);
+      await language.init();
+      agents.start();
     }),
     provideServiceWorker('ngsw-worker.js', {
       enabled: !isDevMode(),

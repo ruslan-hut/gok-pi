@@ -1,0 +1,90 @@
+.stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  gap: var(--space-3) var(--space-4);
+  margin-bottom: var(--space-4);
+}
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-3);
+  margin-bottom: var(--space-4);
+}
+
+.agent {
+  width: 220px;
+}
+
+.count {
+  font-size: var(--text-md);
+  color: var(--color-text-secondary);
+}
+
+.notice {
+  margin-bottom: var(--space-4);
+}
+
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+  align-items: start;
+}
+
+.layout.with-detail {
+  grid-template-columns: minmax(0, 1fr) 340px;
+}
+
+.busy {
+  opacity: 0.7;
+  transition: opacity 0.15s;
+}
+
+.detail {
+  position: sticky;
+  top: var(--space-4);
+}
+
+.detail .card-header {
+  margin-bottom: var(--space-2);
+}
+
+.detail .kv-grid {
+  grid-template-columns: 1fr 1fr;
+}
+
+.v.sm {
+  font-size: var(--text-md);
+  white-space: normal;
+}
+
+.link {
+  font-size: var(--text-md);
+}
+
+.neg {
+  color: var(--status-fault);
+}
+
+.pos {
+  color: var(--status-ok);
+}
+
+@media (max-width: 1100px) {
+  .layout.with-detail {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .detail {
+    position: static;
+    order: -1;
+  }
+}
+
+@media (max-width: 600px) {
+  .agent {
+    width: 100%;
+  }
+}

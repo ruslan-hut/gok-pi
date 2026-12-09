@@ -1,0 +1,169 @@
+<gk-page-header [title]="'sessions.title' | translate" [subtitle]="'sessions.subtitle' | translate" />
+
+@if (statsView(); as s) {
+  <div class="card stats">
+    <div class="kv">
+      <span class="k">{{ 'sessions.stats.size' | translate }}</span>
+      <span class="v">{{ s.size }}</span>
+    </div>
+    <div class="kv">
+      <span class="k">{{ 'sessions.stats.total' | translate }}</span>
+      <span class="v">{{ s.total | num }}</span>
+    </div>
+    <div class="kv">
+      <span class="k">{{ 'sessions.stats.open' | translate }}</span>
+      <span class="v">{{ s.open | num }}</span>
+    </div>
+    <div class="kv">
+      <span class="k">{{ 'sessions.stats.range' | translate }}</span>
+      <span class="v">
+        @if (s.oldest) {
+          {{ s.oldest | gkDate: 'date' }} — {{ s.newest ? (s.newest | gkDate: 'date') : ('sessions.stats.now' | translate) }}
+        } @else {
+          —
+        }
+      </span>
+    </div>
+  </div>
+}
+
+<div class="toolbar">
+  <mat-form-field class="agent">
+    <mat-label>{{ 'sessions.filter.device' | translate }}</mat-label>
+    <mat-select [value]="agentId()" (valueChange)="agentId.set($event)">
+      <mat-option value="">{{ 'sessions.filter.allDevices' | translate }}</mat-option>
+      @for (a of agentOptions(); track a.id) {
+        <mat-option [value]="a.id">{{ a.label }}</mat-option>
+      }
+    </mat-select>
+  </mat-form-field>
+  <gk-segmented [options]="typeOptions()" [value]="type()" (valueChange)="type.set($event ?? '')"
+    [ariaLabel]="'sessions.filter.type' | translate" />
+  <gk-segmented [options]="statusOptions()" [value]="status()" (valueChange)="status.set($event ?? '')"
+    [ariaLabel]="'sessions.filter.status' | translate" />
+  <gk-date-range [label]="'sessions.filter.dates' | translate" [start]="dateFrom()" (startChange)="dateFrom.set($event)"
+    [end]="dateTo()" (endChange)="dateTo.set($event)" />
+  @if (filtered()) {
+    <button matButton="text" type="button" (click)="clear()">
+      <gk-icon name="close" />{{ 'sessions.filter.clear' | translate }}
+    </button>
+  }
+  <span class="spacer"></span>
+  @if (data(); as d) {
+    <span class="count">{{ 'sessions.found' | translate: { count: (d.total | num) } }}</span>
+  }
+</div>
+
+@if (error(); as e) {
+  <div class="notice error">{{ e }}</div>
+}
+
+<div class="layout" [class.with-detail]="selected()">
+  <div class="card card-flush" [class.busy]="loading()">
+    <gk-table
+      [rows]="data()?.records ?? []"
+      [columns]="columns()"
+      [trackBy]="trackRecord"
+      [total]="data()?.total ?? 0"
+      [page]="page()"
+      [pageSize]="pageSize"
+      [loading]="loading()"
+      [clickable]="true"
+      [emptyText]="'sessions.empty' | translate"
+      (pageChange)="setPage($event)"
+      (rowClick)="select($event)"
+    >
+      <ng-template gkCell="type" let-row>
+        <gk-badge [status]="rec(row).type">{{ 'sessions.type.' + rec(row).type | translate }}</gk-badge>
+      </ng-template>
+      <ng-template gkCell="agent_id" let-row>
+        <span class="secondary" [matTooltip]="rec(row).agent_id">{{ label(rec(row).agent_id) }}</span>
+      </ng-template>
+      <ng-template gkCell="started_at" let-row><gk-time [value]="rec(row).started_at" /></ng-template>
+      <ng-template gkCell="duration_seconds" let-row>{{ duration(rec(row).duration_seconds) }}</ng-template>
+      <ng-template gkCell="energy_wh" let-row>{{ kwh(rec(row).energy_wh) | num: 1 }}</ng-template>
+      <ng-template gkCell="soc" let-row>
+        <span class="secondary">{{ rec(row).soc_start | num }}→{{ rec(row).soc_end | num }}</span>
+      </ng-template>
+      <ng-template gkCell="cost_eur" let-row>
+        @if (rec(row).cost_eur !== 0) {
+          <span [class]="rec(row).cost_eur < 0 ? 'neg' : 'pos'">{{ signed(rec(row).cost_eur) }}{{ rec(row).cost_eur | num: 2 }}</span>
+        } @else {
+          —
+        }
+      </ng-template>
+      <ng-template gkCell="status" let-row>
+        <gk-badge [status]="rec(row).ended_at ? 'offline' : 'active'" [dot]="!rec(row).ended_at">
+          {{ (rec(row).ended_at ? 'sessions.status.closed' : 'sessions.status.open') | translate }}
+        </gk-badge>
+      </ng-template>
+    </gk-table>
+  </div>
+
+  @if (selected(); as r) {
+    <aside class="card detail">
+      <div class="card-header">
+        <h2 class="card-title">#{{ r.id }} · {{ r.battery_name }}</h2>
+        <button matIconButton type="button" (click)="selected.set(null)" [attr.aria-label]="'common.close' | translate">
+          <gk-icon name="close" />
+        </button>
+      </div>
+      <div class="kv-grid">
+        <div class="kv">
+          <span class="k">{{ 'sessions.detail.type' | translate }}</span>
+          <span><gk-badge [status]="r.type">{{ 'sessions.type.' + r.type | translate }}</gk-badge></span>
+        </div>
+        <div class="kv">
+          <span class="k">{{ 'sessions.detail.device' | translate }}</span>
+          <a class="link" [routerLink]="['/devices', r.agent_id, 'monitor']">{{ label(r.agent_id) }}</a>
+        </div>
+        <div class="kv">
+          <span class="k">{{ 'sessions.detail.started' | translate }}</span>
+          <span class="v sm">{{ r.started_at | gkDate }}</span>
+        </div>
+        <div class="kv">
+          <span class="k">{{ 'sessions.detail.ended' | translate }}</span>
+          <span class="v sm">{{ r.ended_at ? (r.ended_at | gkDate) : '—' }}</span>
+        </div>
+        <div class="kv">
+          <span class="k">{{ 'sessions.detail.duration' | translate }}</span>
+          <span class="v">{{ duration(r.duration_seconds) }}</span>
+        </div>
+        <div class="kv">
+          <span class="k">{{ 'sessions.detail.energy' | translate }}</span>
+          <span class="v">{{ kwh(r.energy_wh) | num: 1 }} kWh</span>
+        </div>
+        <div class="kv">
+          <span class="k">{{ 'sessions.detail.avgPower' | translate }}</span>
+          <span class="v">{{ r.avg_power_w ? (r.avg_power_w | kw) : '—' }}</span>
+        </div>
+        <div class="kv">
+          <span class="k">{{ 'sessions.detail.peakPower' | translate }}</span>
+          <span class="v">{{ r.peak_power_w ? (r.peak_power_w | kw) : '—' }}</span>
+        </div>
+        <div class="kv">
+          <span class="k">{{ 'sessions.detail.socStart' | translate }}</span>
+          <span class="v">{{ r.soc_start ? (r.soc_start | num: 1) + ' %' : '—' }}</span>
+        </div>
+        <div class="kv">
+          <span class="k">{{ 'sessions.detail.socEnd' | translate }}</span>
+          <span class="v">{{ r.soc_end ? (r.soc_end | num: 1) + ' %' : '—' }}</span>
+        </div>
+        <div class="kv">
+          <span class="k">{{ 'sessions.detail.avgPrice' | translate }}</span>
+          <span class="v">{{ r.avg_price_eur_mwh ? (r.avg_price_eur_mwh | num: 2) + ' €/MWh' : '—' }}</span>
+        </div>
+        <div class="kv">
+          <span class="k">{{ 'sessions.detail.cost' | translate }}</span>
+          <span class="v" [class]="r.cost_eur < 0 ? 'v neg' : r.cost_eur > 0 ? 'v pos' : 'v'">
+            {{ r.cost_eur !== 0 ? signed(r.cost_eur) + (r.cost_eur | num: 2) + ' €' : '—' }}
+          </span>
+        </div>
+        <div class="kv">
+          <span class="k">{{ 'sessions.detail.samples' | translate }}</span>
+          <span class="v">{{ r.samples | num }}</span>
+        </div>
+      </div>
+    </aside>
+  }
+</div>

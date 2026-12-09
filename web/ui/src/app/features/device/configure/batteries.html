@@ -1,0 +1,100 @@
+<div class="head">
+  <div>
+    <h2>{{ 'configure.sections.batteries' | translate }}</h2>
+    <p class="intro">{{ 'configure.batteries.intro' | translate }}</p>
+  </div>
+  @if (!readonly()) {
+    <button matButton="outlined" type="button" (click)="add()" [disabled]="disabled()">
+      <gk-icon name="add" />{{ 'configure.batteries.add' | translate }}
+    </button>
+  }
+</div>
+
+@for (b of config().batteries; track $index; let i = $index) {
+  <div class="card item">
+    <div class="item-head">
+      <h3>{{ b.name || ('configure.batteries.unnamed' | translate) }}</h3>
+      <mat-slide-toggle [checked]="b.enabled" [disabled]="disabled()" (change)="patch(i, { enabled: $event.checked })">
+        {{ 'common.enabled' | translate }}
+      </mat-slide-toggle>
+      <mat-slide-toggle
+        [checked]="b.auto_schedule ?? false"
+        [disabled]="disabled()"
+        (change)="patch(i, { auto_schedule: $event.checked })"
+        [matTooltip]="'configure.batteries.autoScheduleHelp' | translate"
+      >
+        {{ 'configure.batteries.autoSchedule' | translate }}
+      </mat-slide-toggle>
+      <span class="spacer"></span>
+      @if (!readonly()) {
+        <button
+          matIconButton
+          type="button"
+          class="danger"
+          (click)="remove(i)"
+          [disabled]="disabled()"
+          [matTooltip]="'configure.batteries.remove' | translate"
+          [attr.aria-label]="'configure.batteries.remove' | translate"
+        >
+          <gk-icon name="delete" />
+        </button>
+      }
+    </div>
+
+    <div class="form-grid">
+      <mat-form-field>
+        <mat-label>{{ 'configure.batteries.name' | translate }}</mat-label>
+        <input matInput required placeholder="battery-1" [disabled]="disabled()"
+          [ngModel]="b.name" (ngModelChange)="patch(i, { name: $event })" />
+      </mat-form-field>
+      <mat-form-field>
+        <mat-label>{{ 'configure.batteries.driver' | translate }}</mat-label>
+        <mat-select [disabled]="disabled()" [value]="b.driver || 'sonnen'" (valueChange)="patch(i, { driver: $event })">
+          @for (d of drivers; track d.value) {
+            <mat-option [value]="d.value">{{ d.label }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+      <mat-form-field>
+        <mat-label>{{ 'configure.batteries.url' | translate }}</mat-label>
+        <input matInput type="url" required [disabled]="disabled()"
+          [placeholder]="b.driver === 'huawei' ? 'modbus://192.168.1.100:502' : 'http://192.168.1.100'"
+          [ngModel]="b.url" (ngModelChange)="patch(i, { url: $event })" />
+      </mat-form-field>
+      <mat-form-field>
+        <mat-label>{{ 'configure.batteries.token' | translate }}</mat-label>
+        <input matInput type="password" autocomplete="new-password" [disabled]="disabled()"
+          [required]="b.driver !== 'huawei' && b.token !== mask"
+          [placeholder]="(b.token === mask ? 'configure.batteries.tokenSet' : 'configure.batteries.tokenPlaceholder') | translate"
+          [ngModel]="b.token === mask ? '' : b.token" (ngModelChange)="patch(i, { token: $event })" />
+        @if (b.token === mask) {
+          <mat-hint>{{ 'configure.batteries.tokenKeep' | translate }}</mat-hint>
+        }
+      </mat-form-field>
+      <mat-form-field>
+        <mat-label>{{ 'configure.batteries.capacity' | translate }}</mat-label>
+        <input matInput type="number" min="0" step="1" [disabled]="disabled()"
+          [ngModel]="b.capacity_limit" (ngModelChange)="patch(i, { capacity_limit: num($event) })" />
+        <span matTextSuffix>Wh</span>
+        <mat-hint>{{ 'configure.batteries.capacityHelp' | translate }}</mat-hint>
+      </mat-form-field>
+      <mat-form-field>
+        <mat-label>{{ 'configure.batteries.power' | translate }}</mat-label>
+        <input matInput type="number" min="0" step="1" [disabled]="disabled()"
+          [ngModel]="b.power_limit ?? 0" (ngModelChange)="patch(i, { power_limit: optional($event) })" />
+        <span matTextSuffix>W</span>
+      </mat-form-field>
+      <mat-form-field>
+        <mat-label>{{ 'configure.batteries.soc' | translate }}</mat-label>
+        <input matInput type="number" min="0" max="100" step="0.1" [disabled]="disabled()"
+          [ngModel]="b.soc_limit ?? 0" (ngModelChange)="patch(i, { soc_limit: optional($event) })" />
+        <span matTextSuffix>%</span>
+      </mat-form-field>
+    </div>
+    <p class="help">
+      {{ (b.auto_schedule ? 'configure.batteries.limitsHelpAuto' : 'configure.batteries.limitsHelp') | translate }}
+    </p>
+  </div>
+} @empty {
+  <div class="card"><gk-empty icon="battery_full">{{ 'configure.batteries.empty' | translate }}</gk-empty></div>
+}

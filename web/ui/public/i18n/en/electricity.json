@@ -1,0 +1,73 @@
+{
+  "electricity": {
+    "lastUpdated": "Prices updated",
+    "nextUpdate": "next update",
+    "apiError": "Price source error: {{error}}",
+    "today": "Today",
+    "tomorrow": "Tomorrow",
+    "yesterday": "Yesterday",
+    "noPrices": "No price data available yet.",
+    "stats": {
+      "min": "Min",
+      "avg": "Avg",
+      "max": "Max"
+    },
+    "windows": {
+      "title": "Scheduled windows",
+      "type": "Type",
+      "window": "Window",
+      "avg": "Avg price",
+      "charge": "Charge ≤ P{{p}}",
+      "discharge": "Discharge ≥ P{{p}}",
+      "active": "Active",
+      "next": "Next",
+      "empty": "No schedule computed."
+    },
+    "limits": {
+      "title": "Price limits",
+      "charge": "Charge at",
+      "discharge": "Discharge at",
+      "none": "no limit",
+      "edit": "Change in Settings"
+    },
+    "sessions": {
+      "title": "Sessions — {{day}}",
+      "battery": "Battery",
+      "charged": "Charged",
+      "cost": "Cost",
+      "discharged": "Discharged",
+      "revenue": "Revenue",
+      "net": "Net",
+      "charging": "charging",
+      "discharging": "discharging",
+      "empty": "No sessions recorded."
+    },
+    "export": {
+      "title": "Export prices",
+      "hint": "Hourly prices as CSV, up to 90 days.",
+      "range": "Period",
+      "download": "Download CSV",
+      "needBoth": "Select both start and end dates.",
+      "endBeforeStart": "The end date must be after the start date.",
+      "tooLong": "The maximum export range is 90 days."
+    },
+    "rail": {
+      "aria": "Hourly electricity price for {{date}} with scheduled and actual battery sessions",
+      "now": "now",
+      "plan": "Plan",
+      "hint": "Hover an hour for its price",
+      "chargeWindow": "charge window",
+      "dischargeWindow": "discharge window",
+      "chargeLimit": "charge ≤ {{value}}",
+      "dischargeLimit": "discharge ≥ {{value}}",
+      "planned": {
+        "charge": "Planned charge {{from}}–{{to}} · avg {{price}} €/MWh",
+        "discharge": "Planned discharge {{from}}–{{to}} · avg {{price}} €/MWh"
+      },
+      "session": {
+        "charge": "Charged {{from}}–{{to}} · {{energy}} kWh · SoC {{socStart}}→{{socEnd}}%",
+        "discharge": "Discharged {{from}}–{{to}} · {{energy}} kWh · SoC {{socStart}}→{{socEnd}}%"
+      }
+    }
+  }
+}

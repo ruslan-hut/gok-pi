@@ -1,0 +1,121 @@
+import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
+import { Api } from '../../../core/api';
+import { Notify } from '../../../core/notify';
+import { ChargerLink, ChargerSession } from '../../../core/types';
+import { DeviceContext } from '../device-context';
+
+/** matchesLink reports whether an active session belongs to this link. */
+export function matchesLink(session: ChargerSession, link: ChargerLink): boolean {
+  if (link.location_id && session.location_id === link.location_id) return true;
+  return link.charge_point_ids.includes(session.charge_point_id);
+}
+
+export function newLink(agentId: string, batteryName: string): ChargerLink {
+  return {
+    name: '',
+    enabled: true,
+    location_id: '',
+    charge_point_ids: [],
+    agent_id: agentId,
+    battery_name: batteryName,
+    power_limit: 3000,
+    soc_limit: 20,
+    max_duration_min: 240,
+  };
+}
+
+/**
+ * ChargerLinksStore edits the links between evsys charging locations and this
+ * agent's batteries. Links are server-global, not part of the agent config, so
+ * they have their own load/save cycle: only this agent's links are shown and
+ * the others are carried through untouched, since the endpoint replaces the set.
+ * Provided by ConfigurePage so edits survive switching sections.
+ */
+@Injectable()
+export class ChargerLinksStore {
+  private readonly api = inject(Api);
+  private readonly notify = inject(Notify);
+
+  private readonly agentId = inject(DeviceContext).agentId;
+  private readonly all = signal<ChargerLink[]>([]);
+
+  readonly links = signal<ChargerLink[]>([]);
+  readonly sessions = signal<ChargerSession[]>([]);
+  readonly loaded = signal(false);
+  readonly loading = signal(false);
+  readonly saving = signal(false);
+  readonly dirty = signal(false);
+  readonly error = signal<string | null>(null);
+
+  /** Null until loaded: the section list must not claim "none" for unseen data. */
+  readonly summary = computed(() =>
+    this.loaded() ? { links: this.links().length, active: this.sessions().length } : null,
+  );
+
+  constructor() {
+    effect(() => {
+      const id = this.agentId();
+      untracked(() => {
+        if (id) this.load();
+      });
+    });
+  }
+
+  async load(): Promise<void> {
+    const id = this.agentId();
+    if (!id) return;
+    this.loading.set(true);
+    try {
+      const [fetched, active] = await Promise.all([
+        this.api.fetchChargerLinks(),
+        this.api.fetchChargerSessions().catch(() => [] as ChargerSession[]),
+      ]);
+      this.all.set(fetched ?? []);
+      this.links.set((fetched ?? []).filter((l) => l.agent_id === id));
+      this.sessions.set((active ?? []).filter((s) => s.agent_id === id));
+      this.dirty.set(false);
+      this.error.set(null);
+      this.loaded.set(true);
+    } catch (err) {
+      this.error.set(this.notify.errorText(err));
+    } finally {
+      this.loading.set(false);
+    }
+  }
+
+  update(index: number, patch: Partial<ChargerLink>): void {
+    this.links.update((cur) => cur.map((l, i) => (i === index ? { ...l, ...patch } : l)));
+    this.dirty.set(true);
+  }
+
+  add(batteryName: string): void {
+    const id = this.agentId();
+    if (!id) return;
+    this.links.update((cur) => [...cur, newLink(id, batteryName)]);
+    this.dirty.set(true);
+  }
+
+  remove(index: number): void {
+    this.links.update((cur) => cur.filter((_, i) => i !== index));
+    this.dirty.set(true);
+  }
+
+  async save(): Promise<void> {
+    const id = this.agentId();
+    if (!id) return;
+    this.saving.set(true);
+    this.error.set(null);
+    try {
+      const others = this.all().filter((l) => l.agent_id !== id);
+      const stored = await this.api.saveChargerLinks([...others, ...this.links()]);
+      this.all.set(stored ?? []);
+      this.links.set((stored ?? []).filter((l) => l.agent_id === id));
+      this.dirty.set(false);
+      this.notify.info('configure.chargers.saved');
+    } catch (err) {
+      this.error.set(this.notify.errorText(err));
+    } finally {
+      this.saving.set(false);
+    }
+  }
+}

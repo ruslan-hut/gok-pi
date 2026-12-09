@@ -210,7 +210,7 @@ and quantile, PV, planned SoC, battery and grid energy, threshold, hold, charge)
 | `remote/server/recommend` | Config and validation, load forecast, compute, evaluate, scheduler |
 | `remote/server/sessiondb/recommendations.go` | `site_recommendations`, `site_evaluations` |
 | `remote/server/recommendation.go` | HTTP handlers |
-| `web/ui/src/components/monitor/RecommendationPanel.tsx` | Card on the Monitor tab |
+| `web/ui/src/app/features/device/monitor/recommendation.ts` | Card on the Monitor tab |
 
 ## Limits and open points
 

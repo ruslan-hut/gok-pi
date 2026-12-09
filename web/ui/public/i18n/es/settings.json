@@ -1,0 +1,17 @@
+{
+  "settings": {
+    "subtitle": "Ajustes comunes a todas las instalaciones",
+    "limits": {
+      "title": "Límites de precio",
+      "intro": "Las programaciones automáticas solo cargan por debajo del límite de carga y solo descargan por encima del límite de descarga. Deje un campo vacío para no aplicar límite.",
+      "charge": "Precio máximo de carga",
+      "discharge": "Precio mínimo de descarga",
+      "chargeHint": "Se omiten las ventanas de carga por encima de este precio",
+      "dischargeHint": "Se omiten las ventanas de descarga por debajo de este precio",
+      "noLimit": "Sin límite",
+      "save": "Guardar límites",
+      "saved": "Límites de precio guardados",
+      "loginToEdit": "Inicie sesión para cambiar los límites."
+    }
+  }
+}

@@ -1,0 +1,31 @@
+@if (batteries().length) {
+  <gk-monitor-summary [batteries]="batteries()" />
+}
+
+@if (!ctx.online()) {
+  <div class="notice warning">{{ 'monitor.offline' | translate }}</div>
+}
+
+<div class="main">
+  <div class="batteries">
+    @for (b of batteries(); track b.name) {
+      <gk-battery-card [snapshot]="b" [config]="configByName().get(b.name)" [goalReachedToday]="goalToday().has(b.name)" />
+    } @empty {
+      @if (!ctx.loading()) {
+        <div class="card">
+          <gk-empty icon="battery_alert" [title]="'monitor.noBatteries' | translate">
+            {{ 'monitor.noBatteriesText' | translate }}
+          </gk-empty>
+        </div>
+      }
+    }
+  </div>
+
+  @if (historyNames().length) {
+    <gk-history-panel class="history" [agentId]="ctx.agentId()" [batteryNames]="historyNames()" />
+  }
+</div>
+
+@if (historyNames().length) {
+  <gk-recommendation [agentId]="ctx.agentId()" [batteryNames]="historyNames()" />
+}

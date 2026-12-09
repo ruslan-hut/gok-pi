@@ -1,6 +1,6 @@
 // Control Server is the central monitoring and command hub for GOK-Pi agents.
 //
-// It accepts WebSocket connections from agents and the React UI, aggregates
+// It accepts WebSocket connections from agents and the web UI, aggregates
 // telemetry, persists agent configs, fetches electricity prices, generates
 // auto-schedules, and tracks charge/discharge energy sessions.
 //

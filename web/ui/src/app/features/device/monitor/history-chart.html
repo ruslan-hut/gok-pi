@@ -1,0 +1,80 @@
+@let c = g();
+<div class="box" #box>
+  <svg [attr.viewBox]="'0 0 ' + c.W + ' ' + c.height" role="img" [attr.aria-label]="'monitor.history.chartLabel' | translate"
+    (mousemove)="move($event)" (mouseleave)="hoverT.set(null)">
+    <defs>
+      <clipPath [attr.id]="uid + 'out'">
+        <rect [attr.x]="PAD.left" [attr.y]="c.powerTop" [attr.width]="c.chartW" [attr.height]="c.zeroY - c.powerTop" />
+      </clipPath>
+      <clipPath [attr.id]="uid + 'in'">
+        <rect [attr.x]="PAD.left" [attr.y]="c.zeroY" [attr.width]="c.chartW" [attr.height]="c.powerBottom - c.zeroY" />
+      </clipPath>
+    </defs>
+
+    @for (tk of c.socTicks; track tk.v) {
+      <line class="grid" [attr.x1]="PAD.left" [attr.x2]="c.W - PAD.right" [attr.y1]="tk.y" [attr.y2]="tk.y" />
+      <text class="axis" [attr.x]="PAD.left - 6" [attr.y]="tk.y + 3" text-anchor="end">{{ tk.label }}</text>
+    }
+    @for (r of c.runs; track $index) {
+      <path class="soc-area" [attr.d]="r.socArea" />
+      <path class="soc-line" [attr.d]="r.socLine" />
+    }
+
+    <line class="zero" [attr.x1]="PAD.left" [attr.x2]="c.W - PAD.right" [attr.y1]="c.zeroY" [attr.y2]="c.zeroY" />
+    @for (tk of c.powerTicks; track $index) {
+      <text class="axis" [attr.x]="PAD.left - 6" [attr.y]="tk.y" text-anchor="end">{{ tk.label }}</text>
+    }
+    @for (r of c.runs; track $index) {
+      <path class="pac-out" [attr.d]="r.out" />
+      <path class="pac-in" [attr.d]="r.in" />
+      <path class="pac-line out" [attr.d]="r.pac" [attr.clip-path]="'url(#' + uid + 'out)'" />
+      <path class="pac-line in" [attr.d]="r.pac" [attr.clip-path]="'url(#' + uid + 'in)'" />
+      <path class="load-line" [attr.d]="r.load" />
+    }
+
+    <text class="lane" [attr.x]="PAD.left - 6" [attr.y]="c.coverageTop + COVERAGE_H" text-anchor="end">
+      {{ 'monitor.history.data' | translate }}
+    </text>
+    <rect class="cov-bed" [attr.x]="PAD.left" [attr.y]="c.coverageTop" [attr.width]="c.chartW" [attr.height]="COVERAGE_H" rx="2">
+      <title>{{ 'monitor.history.coverageHint' | translate }}</title>
+    </rect>
+    @for (r of c.runs; track $index) {
+      <rect class="cov" [attr.x]="r.covX" [attr.y]="c.coverageTop" [attr.width]="r.covW" [attr.height]="COVERAGE_H" rx="2" />
+    }
+
+    @for (tk of c.timeTicks; track tk.t) {
+      <text class="axis" [attr.x]="c.x(tk.t)" [attr.y]="c.height - 6" text-anchor="middle">{{ tk.label }}</text>
+    }
+
+    @if (readout(); as r) {
+      <g class="cross">
+        <line [attr.x1]="r.x" [attr.x2]="r.x" [attr.y1]="c.socTop - 4" [attr.y2]="c.coverageTop + COVERAGE_H" />
+        <circle class="dot-soc" [attr.cx]="r.x" [attr.cy]="r.socY" r="3" />
+        <circle class="dot-pac" [attr.cx]="r.x" [attr.cy]="r.pacY" r="3" />
+      </g>
+    }
+  </svg>
+</div>
+
+<div class="readout" aria-live="polite">
+  @if (readout(); as r) {
+    <span class="num strong">{{ r.time }}</span>
+    <span class="num">{{ r.soc }}</span>
+    <span class="num">{{ r.pac }}
+      @if (r.flow) {<span class="q">{{ 'monitor.flow.' + r.flow | translate }}</span>}
+    </span>
+    <span class="num">{{ r.load }} <span class="q">{{ 'monitor.history.load' | translate }}</span></span>
+    @if (r.incomplete) {
+      <span class="warn">{{ 'monitor.history.frames' | translate: { count: r.incomplete } }}</span>
+    }
+  } @else {
+    <span class="muted">{{ 'monitor.history.hoverHint' | translate }}</span>
+  }
+</div>
+
+<div class="legend">
+  <span><i class="sw soc"></i>{{ 'monitor.history.soc' | translate }}</span>
+  <span><i class="sw out"></i>{{ 'monitor.history.out' | translate }}</span>
+  <span><i class="sw in"></i>{{ 'monitor.history.in' | translate }}</span>
+  <span><i class="sw load"></i>{{ 'monitor.history.load' | translate }}</span>
+</div>

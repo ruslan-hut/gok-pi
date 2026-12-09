@@ -34,8 +34,8 @@ var (
 
 // Register adds a driver constructor under the given name.
 // Typically called from a driver package's init() function.
-// When adding a new driver, also add a corresponding option in the Web UI
-// driver select (web/ui/src/components/config/BatteryConfigForm.tsx).
+// When adding a new driver, also add it to DRIVERS in the Web UI
+// (web/ui/src/app/features/device/configure/config-model.ts).
 func Register(name string, fn Constructor) {
 	mu.Lock()
 	defer mu.Unlock()

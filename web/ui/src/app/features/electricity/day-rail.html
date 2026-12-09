@@ -1,0 +1,93 @@
+<div class="scroll">
+  <svg
+    [attr.viewBox]="'0 0 ' + width + ' ' + height()"
+    role="img"
+    [attr.aria-label]="ariaLabel()"
+    (mouseleave)="hover.set(null)"
+  >
+    @for (g of grid(); track $index) {
+      <line class="grid" [attr.x1]="pad.left" [attr.x2]="width - pad.right" [attr.y1]="g.y" [attr.y2]="g.y" />
+      <text class="axis" [attr.x]="pad.left - 7" [attr.y]="g.y + 3" text-anchor="end">{{ g.label }}</text>
+    }
+    <text class="unit" [attr.x]="pad.left - 7" [attr.y]="pad.top - 6" text-anchor="end">€/MWh</text>
+
+    @if (hovered(); as h) {
+      <rect class="band" [attr.x]="h.x" [attr.y]="pad.top" [attr.width]="barW" [attr.height]="lanesBottom() - pad.top" />
+    }
+
+    @for (b of bars(); track b.hour) {
+      <rect
+        [attr.class]="'bar ' + b.kind + (hover() === b.hour ? ' on' : '')"
+        [attr.x]="b.x"
+        [attr.y]="b.y"
+        [attr.width]="b.w"
+        [attr.height]="b.h"
+        rx="2"
+      />
+    }
+
+    @for (l of limitLines(); track l.kind) {
+      <g [attr.class]="'limit ' + l.kind">
+        <line [attr.x1]="pad.left" [attr.x2]="width - pad.right" [attr.y1]="l.y" [attr.y2]="l.y" />
+        <text [attr.x]="width - pad.right + 6" [attr.y]="l.y + 3">{{ l.label }}</text>
+      </g>
+    }
+
+    @for (lane of lanes(); track lane.key) {
+      <text class="lane-label" [attr.x]="pad.left - 7" [attr.y]="lane.y + laneH / 2 + 3" text-anchor="end">
+        {{ lane.label }}
+      </text>
+      <rect class="bed" [attr.x]="pad.left" [attr.y]="lane.y" [attr.width]="chartW" [attr.height]="laneH" rx="3" />
+      @for (b of lane.blocks; track b.key) {
+        <rect
+          [attr.class]="'block ' + b.kind + (b.open ? ' open' : '')"
+          [attr.x]="b.x"
+          [attr.y]="lane.y"
+          [attr.width]="b.w"
+          [attr.height]="laneH"
+          rx="3"
+        >
+          <title>{{ b.title }}</title>
+        </rect>
+      }
+    }
+
+    @if (isToday()) {
+      <g class="now">
+        <line [attr.x1]="nowX()" [attr.x2]="nowX()" [attr.y1]="pad.top - 4" [attr.y2]="lanesBottom() + 4" />
+        <text [attr.x]="nowX()" [attr.y]="pad.top - 8" text-anchor="middle">{{ nowLabel() }}</text>
+      </g>
+    }
+
+    @for (t of hourTicks; track t.label) {
+      <text class="axis" [attr.x]="t.x" [attr.y]="height() - 7" text-anchor="middle">{{ t.label }}</text>
+    }
+
+    @for (b of bars(); track b.hour) {
+      <rect
+        class="hit"
+        [attr.x]="b.hitX"
+        [attr.y]="pad.top"
+        [attr.width]="barW"
+        [attr.height]="lanesBottom() - pad.top"
+        (mouseenter)="hover.set(b.hour)"
+        (click)="hover.set(b.hour)"
+      />
+    }
+  </svg>
+</div>
+
+<div class="readout" aria-live="polite">
+  @if (hovered(); as h) {
+    <span class="num muted">{{ h.hour }}</span>
+    <span class="num strong">{{ h.price | num: 1 }} €/MWh</span>
+    @if (h.charge) {
+      <span class="tag charge">{{ 'electricity.rail.chargeWindow' | translate }}</span>
+    }
+    @if (h.discharge) {
+      <span class="tag discharge">{{ 'electricity.rail.dischargeWindow' | translate }}</span>
+    }
+  } @else {
+    <span class="muted">{{ 'electricity.rail.hint' | translate }}</span>
+  }
+</div>

@@ -1,0 +1,52 @@
+<section class="card card-flush">
+  <div class="card-header">
+    <h2 class="card-title">{{ 'service.logs.title' | translate }}</h2>
+    <div class="controls">
+      <mat-form-field class="stream">
+        <mat-select
+          [value]="stream()"
+          (valueChange)="stream.set($event)"
+          [disabled]="disabled() || loading()"
+          [aria-label]="'service.logs.stream' | translate"
+        >
+          @for (s of streams; track s) {
+            <mat-option [value]="s">{{ 'service.logs.streams.' + s | translate }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+      <mat-form-field class="lines">
+        <mat-select
+          [value]="lines()"
+          (valueChange)="lines.set($event)"
+          [disabled]="disabled() || loading()"
+          [aria-label]="'service.logs.lines' | translate"
+        >
+          @for (n of lineOptions; track n) {
+            <mat-option [value]="n">{{ 'service.logs.lineCount' | translate: { count: n } }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+      <button
+        matIconButton
+        type="button"
+        (click)="refresh()"
+        [disabled]="disabled() || loading()"
+        [matTooltip]="'common.refresh' | translate"
+        [attr.aria-label]="'common.refresh' | translate"
+      >
+        <gk-icon [name]="loading() ? 'hourglass_empty' : 'refresh'" [size]="20" />
+      </button>
+      <gk-copy-button [text]="logs()" />
+    </div>
+  </div>
+
+  @if (disabled()) {
+    <div class="notice warning msg">{{ 'service.logs.offline' | translate }}</div>
+  }
+  @if (error(); as e) {
+    <div class="notice error msg">{{ e }}</div>
+  }
+  <pre #box class="log mono">{{
+    loading() && !logs() ? ('common.loading' | translate) : logs() || ('service.logs.empty' | translate)
+  }}</pre>
+</section>

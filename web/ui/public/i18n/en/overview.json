@@ -1,0 +1,32 @@
+{
+  "overview": {
+    "title": "Overview",
+    "subtitle": "Devices and the month's sessions",
+    "devices": "Devices",
+    "noAgents": "No agents connected",
+    "noAgentsText": "Once a gok-pi agent connects to the control server it is listed here. Check that the server URL and shared secret are set in the agent configuration.",
+    "online": "Online",
+    "offline": "Offline",
+    "lastSeen": "Last seen",
+    "socAria": "{{soc}} percent charged",
+    "socStaleAria": "{{soc}} percent charged, last known",
+    "flow": {
+      "stale": "No live data",
+      "discharge": "Discharging",
+      "charge": "Charging",
+      "idle": "Idle"
+    },
+    "summary": {
+      "title": "Summary",
+      "period": "Period",
+      "current": "current",
+      "empty": "No sessions in this period.",
+      "device": "Device",
+      "sessions": "Sessions",
+      "charge": "Charge",
+      "discharge": "Discharge",
+      "energy": "Energy",
+      "net": "Net"
+    }
+  }
+}

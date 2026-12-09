@@ -1,0 +1,22 @@
+.sessions {
+  border-color: transparent;
+  background: color-mix(in srgb, var(--energy-discharge) 12%, transparent);
+  color: var(--color-text);
+}
+
+.sessions gk-icon {
+  color: var(--energy-discharge);
+}
+
+.form-grid {
+  row-gap: var(--space-4);
+}
+
+.savebar {
+  position: sticky;
+  bottom: var(--space-3);
+  z-index: 2;
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
+  border-color: var(--color-border-strong);
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.12);
+}

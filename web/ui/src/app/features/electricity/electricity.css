@@ -1,0 +1,77 @@
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+  margin-top: var(--space-2);
+  font-size: var(--text-md);
+  color: var(--color-text-secondary);
+}
+
+.limits {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-5);
+  padding: var(--space-3) var(--space-4);
+  font-size: var(--text-md);
+  color: var(--color-text-secondary);
+}
+
+.limits strong {
+  color: var(--color-text);
+  font-weight: var(--weight-medium);
+}
+
+.lower {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+  align-items: start;
+}
+
+.days {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.export {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.export .card-header {
+  margin: 0;
+}
+
+.export gk-date-range {
+  width: 100%;
+}
+
+.battery {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.pos {
+  color: var(--status-ok);
+}
+
+.neg {
+  color: var(--status-fault);
+}
+
+@media (min-width: 1280px) {
+  .lower {
+    grid-template-columns: minmax(0, 1fr) 340px;
+  }
+}
+
+@media (min-width: 1500px) {
+  .days {
+    grid-template-columns: repeat(auto-fit, minmax(520px, 1fr));
+  }
+}

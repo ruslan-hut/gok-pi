@@ -1,0 +1,162 @@
+:host {
+  display: block;
+  min-width: 0;
+}
+
+svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.grid {
+  stroke: var(--color-border);
+  stroke-dasharray: 2 4;
+}
+
+.zero {
+  stroke: var(--color-text-muted);
+  stroke-width: 1;
+}
+
+.axis,
+.lane {
+  fill: var(--color-text-muted);
+  font-family: var(--font-mono);
+  font-size: 10px;
+}
+
+.lane {
+  font-family: var(--font-sans);
+}
+
+.soc-area {
+  fill: var(--energy-soc);
+  opacity: 0.14;
+}
+
+.soc-line {
+  fill: none;
+  stroke: var(--energy-soc);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.pac-out {
+  fill: var(--energy-discharge);
+  opacity: 0.22;
+}
+
+.pac-in {
+  fill: var(--energy-charge);
+  opacity: 0.22;
+}
+
+.pac-line {
+  fill: none;
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+}
+
+.pac-line.out {
+  stroke: var(--energy-discharge);
+}
+
+.pac-line.in {
+  stroke: var(--energy-charge);
+}
+
+.load-line {
+  fill: none;
+  stroke: var(--color-text-secondary);
+  stroke-width: 1.25;
+  stroke-linejoin: round;
+}
+
+.cov-bed {
+  fill: var(--color-border);
+}
+
+.cov {
+  fill: var(--color-text-muted);
+}
+
+.cross line {
+  stroke: var(--color-primary);
+  stroke-width: 1;
+}
+
+.dot-soc {
+  fill: var(--energy-soc);
+}
+
+.dot-pac {
+  fill: var(--color-text);
+}
+
+.readout {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-4);
+  min-height: 22px;
+  margin-top: var(--space-2);
+  font-size: var(--text-md);
+}
+
+.strong {
+  font-weight: var(--weight-medium);
+}
+
+.q {
+  margin-left: 4px;
+  font-family: var(--font-sans);
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+}
+
+.warn {
+  color: var(--status-warning);
+  font-size: var(--text-sm);
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+  margin-top: var(--space-2);
+  font-size: var(--text-sm);
+  color: var(--color-text-secondary);
+}
+
+.legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.sw {
+  display: inline-block;
+  width: 12px;
+  height: 10px;
+  border-radius: 2px;
+}
+
+.sw.soc {
+  background: var(--energy-soc);
+}
+
+.sw.out {
+  background: var(--energy-discharge);
+}
+
+.sw.in {
+  background: var(--energy-charge);
+}
+
+.sw.load {
+  height: 2px;
+  background: var(--color-text-secondary);
+}

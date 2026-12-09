@@ -1,0 +1,32 @@
+.grid {
+  display: grid;
+  grid-template-columns: minmax(0, 720px);
+  gap: var(--space-4);
+}
+
+.intro {
+  margin-bottom: var(--space-4);
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.form-grid {
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: var(--space-4);
+}
+
+.values {
+  margin: 0;
+}
+
+.values dd {
+  margin: 0;
+}
+
+.login {
+  margin-top: var(--space-4);
+}

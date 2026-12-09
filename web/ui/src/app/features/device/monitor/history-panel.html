@@ -1,0 +1,34 @@
+<div class="card-header">
+  <div class="title">
+    <h2 class="card-title">{{ 'monitor.history.title' | translate }}</h2>
+    @if (subtitle(); as s) {
+      <span class="sub" [class.warn]="s.warn">{{ s.text }}</span>
+    }
+  </div>
+  <div class="row">
+    @if (batteryNames().length > 1) {
+      <mat-form-field class="select">
+        <mat-label>{{ 'monitor.battery.label' | translate }}</mat-label>
+        <mat-select [value]="battery()" (valueChange)="battery.set($event)">
+          @for (n of batteryNames(); track n) {
+            <mat-option [value]="n">{{ n }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+    }
+    <gk-segmented [options]="ranges()" [value]="hours()" (valueChange)="setHours($event)"
+      [ariaLabel]="'monitor.history.range' | translate" />
+  </div>
+</div>
+
+@if (error(); as e) {
+  <div class="notice error">{{ e }}</div>
+} @else if (!points().length && loadedOnce() && !loading()) {
+  <p class="muted">{{ 'monitor.history.empty' | translate }}</p>
+} @else if (!loadedOnce() && loading()) {
+  <p class="muted">{{ 'monitor.history.loading' | translate }}</p>
+}
+
+@if (points().length) {
+  <gk-history-chart [points]="points()" [from]="bounds().from" [to]="bounds().to" />
+}

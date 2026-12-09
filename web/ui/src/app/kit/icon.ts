@@ -13,7 +13,7 @@ import { ChangeDetectionStrategy, Component, computed, input } from '@angular/co
     '[style.width.px]': 'size()',
     '[style.height.px]': 'size()',
   },
-  template: `<svg viewBox="0 -960 960 960" [attr.width]="size()" [attr.height]="size()"><use [attr.href]="href()" /></svg>`,
+  template: `<svg [attr.width]="size()" [attr.height]="size()"><use [attr.href]="href()" /></svg>`,
   styles: `
     :host {
       display: inline-flex;

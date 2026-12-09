@@ -1,0 +1,45 @@
+.settings {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-4) var(--space-8);
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  max-width: 420px;
+}
+
+.hour {
+  width: 280px;
+  max-width: 100%;
+}
+
+.addr {
+  width: 100%;
+  min-width: 220px;
+  height: 30px;
+  box-sizing: border-box;
+  padding: 0 var(--space-2);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+}
+
+.addr:focus {
+  outline: 2px solid var(--color-focus);
+  border-color: var(--color-primary);
+}
+
+.addr.invalid {
+  border-color: var(--status-fault);
+}
+
+.addr:disabled {
+  color: var(--color-text-secondary);
+  background: var(--color-surface-muted);
+}

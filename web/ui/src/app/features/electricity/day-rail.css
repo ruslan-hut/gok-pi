@@ -1,0 +1,160 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.scroll {
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+
+svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.grid {
+  stroke: var(--color-border);
+  stroke-dasharray: 2 4;
+}
+
+.axis {
+  fill: var(--color-text-muted);
+  font: 10px var(--font-mono);
+}
+
+.unit {
+  fill: var(--color-text-muted);
+  font: 9px var(--font-sans);
+}
+
+.lane-label {
+  fill: var(--color-text-secondary);
+  font: 9.5px var(--font-sans);
+}
+
+.bar {
+  fill: var(--color-text-muted);
+  opacity: 0.35;
+}
+
+.bar.charge {
+  fill: var(--energy-charge);
+  opacity: 0.85;
+}
+
+.bar.discharge {
+  fill: var(--energy-discharge);
+  opacity: 0.85;
+}
+
+.bar.on {
+  opacity: 1;
+}
+
+.band {
+  fill: var(--color-text);
+  opacity: 0.06;
+}
+
+.bed {
+  fill: var(--color-surface-muted);
+  stroke: var(--color-border);
+  stroke-width: 0.5;
+}
+
+.block.charge {
+  fill: var(--energy-charge);
+}
+
+.block.discharge {
+  fill: var(--energy-discharge);
+}
+
+/* A session still running is lighter so it reads as unfinished. */
+.block.open {
+  opacity: 0.55;
+}
+
+.limit line {
+  stroke-dasharray: 5 4;
+  stroke-width: 1.25;
+}
+
+.limit text {
+  font: 9px var(--font-sans);
+}
+
+.limit.charge line {
+  stroke: var(--energy-charge);
+}
+
+.limit.charge text {
+  fill: var(--energy-charge);
+}
+
+.limit.discharge line {
+  stroke: var(--energy-discharge);
+}
+
+.limit.discharge text {
+  fill: var(--energy-discharge);
+}
+
+.now line {
+  stroke: var(--color-primary);
+  stroke-width: 1.5;
+}
+
+.now text {
+  fill: var(--color-primary);
+  font: 600 9px var(--font-sans);
+}
+
+.hit {
+  fill: transparent;
+}
+
+.readout {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  min-height: 20px;
+  padding-left: 64px;
+  font-size: var(--text-md);
+}
+
+.strong {
+  font-weight: var(--weight-medium);
+}
+
+.tag {
+  font-family: var(--font-condensed);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+}
+
+.tag.charge {
+  color: var(--energy-charge);
+}
+
+.tag.discharge {
+  color: var(--energy-discharge);
+}
+
+@media (max-width: 700px) {
+  /* Shrinking the rail to phone width makes its labels unreadable, so it keeps
+     its proportions and scrolls sideways inside its own container. */
+  svg {
+    min-width: 620px;
+  }
+
+  .readout {
+    padding-left: 0;
+  }
+}

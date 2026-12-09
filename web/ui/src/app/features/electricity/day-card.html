@@ -1,0 +1,47 @@
+<section class="card">
+  <div class="card-header">
+    <div class="title">
+      <h2 class="card-title">{{ label() }}</h2>
+      <span class="secondary">{{ day() | gkDate: 'weekday' }}</span>
+    </div>
+    <dl class="stats">
+      @for (s of stats(); track s.key) {
+        <div class="kv">
+          <dt class="k">{{ s.label }}</dt>
+          <dd class="v">{{ s.value | num: 1 }}</dd>
+        </div>
+      }
+      <div class="kv unit">
+        <dt class="k">&nbsp;</dt>
+        <dd class="muted">€/MWh</dd>
+      </div>
+    </dl>
+  </div>
+
+  <div class="body">
+    <gk-day-rail class="rail" [data]="data()" [limits]="limits()" [sessions]="sessions()" [isToday]="isToday()" />
+
+    <div class="windows">
+      <h3 class="section-label">{{ 'electricity.windows.title' | translate }}</h3>
+      <gk-table
+        [rows]="windows()"
+        [columns]="columns()"
+        [compact]="true"
+        [trackBy]="trackWindow"
+        [emptyText]="'electricity.windows.empty' | translate"
+      >
+        <ng-template gkCell="type" let-r>
+          <gk-badge [status]="row(r).type">{{ typeLabels()[row(r).type] }}</gk-badge>
+        </ng-template>
+        <ng-template gkCell="avg" let-r>{{ row(r).avg | num: 1 }}</ng-template>
+        <ng-template gkCell="state" let-r>
+          @if (row(r).state === 'active') {
+            <gk-badge status="active" [dot]="true">{{ 'electricity.windows.active' | translate }}</gk-badge>
+          } @else if (row(r).state === 'next') {
+            <gk-badge status="offline">{{ 'electricity.windows.next' | translate }}</gk-badge>
+          }
+        </ng-template>
+      </gk-table>
+    </div>
+  </div>
+</section>

@@ -1,6 +1,6 @@
 import { HttpClient, HttpInterceptorFn } from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
-import { firstValueFrom } from 'rxjs';
+import { firstValueFrom, tap } from 'rxjs';
 
 const TOKEN_KEY = 'gok-pi-auth-token';
 const EXPIRY_KEY = 'gok-pi-auth-expires';
@@ -66,11 +66,21 @@ export class Auth {
   }
 }
 
-/** authInterceptor adds X-Auth-Token to API calls when a session exists. */
+/**
+ * authInterceptor adds X-Auth-Token to API calls when a session exists. A 401
+ * on a call that carried a token means the server no longer knows the session
+ * (it restarted or the token expired), so the UI drops to the read-only mode
+ * instead of looking signed in while every write fails.
+ */
 export const authInterceptor: HttpInterceptorFn = (req, next) => {
-  const token = inject(Auth).currentToken();
-  if (token && req.url.startsWith('/api/')) {
-    req = req.clone({ setHeaders: { 'X-Auth-Token': token } });
-  }
-  return next(req);
+  const auth = inject(Auth);
+  const token = auth.currentToken();
+  if (!token || !req.url.startsWith('/api/') || req.url === '/api/login') return next(req);
+  return next(req.clone({ setHeaders: { 'X-Auth-Token': token } })).pipe(
+    tap({
+      error: (err: { status?: number }) => {
+        if (err.status === 401 && auth.token() === token) auth.logout();
+      },
+    }),
+  );
 };

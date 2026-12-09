@@ -1,0 +1,59 @@
+{
+  "sessions": {
+    "title": "Sessions",
+    "subtitle": "Charge and discharge sessions recorded by the control server",
+    "found": "{{count}} sessions found",
+    "empty": "No sessions match the current filters.",
+    "stats": {
+      "size": "Database size",
+      "total": "Sessions",
+      "open": "Open",
+      "range": "Range",
+      "now": "now"
+    },
+    "filter": {
+      "device": "Device",
+      "allDevices": "All devices",
+      "type": "Type",
+      "allTypes": "All types",
+      "status": "Status",
+      "allStatuses": "All",
+      "dates": "Dates",
+      "clear": "Clear filters"
+    },
+    "type": {
+      "charge": "Charge",
+      "discharge": "Discharge"
+    },
+    "status": {
+      "open": "Open",
+      "closed": "Closed"
+    },
+    "col": {
+      "battery": "Battery",
+      "type": "Type",
+      "device": "Device",
+      "started": "Started",
+      "duration": "Duration",
+      "energy": "Energy",
+      "soc": "SoC",
+      "cost": "Cost",
+      "status": "Status"
+    },
+    "detail": {
+      "type": "Type",
+      "device": "Device",
+      "started": "Started",
+      "ended": "Ended",
+      "duration": "Duration",
+      "energy": "Energy",
+      "avgPower": "Average power",
+      "peakPower": "Peak power",
+      "socStart": "SoC at start",
+      "socEnd": "SoC at end",
+      "avgPrice": "Average price",
+      "cost": "Cost",
+      "samples": "Samples"
+    }
+  }
+}

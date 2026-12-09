@@ -101,7 +101,7 @@ concurrent sweep; the control server waits 2 minutes for the reply.
 | Driver probe, battery/URL resolution | `cmd/gok/batteryscan.go` |
 | `requestBatteryScan`, message dispatch | `remote/server/agent.go` |
 | `POST /api/agents/<id>/scan-battery` | `remote/server/server.go` |
-| Panel | `web/ui/src/components/tools/BatteryScan.tsx` |
+| Panel | `web/ui/src/app/features/device/service/battery-scan.ts` |
 
 `netscan` knows nothing about any vendor: the probe is injected, which keeps the
 driver registry and the battery token out of both the transport and the sweep,

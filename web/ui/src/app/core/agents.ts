@@ -42,6 +42,8 @@ export class Agents {
     Object.values(this.map()).sort((a, b) => deviceLabel(a).localeCompare(deviceLabel(b))),
   );
   readonly connectionActive = signal(false);
+  /** loaded turns true after the first agent list arrived (or failed). */
+  readonly loaded = signal(false);
 
   /** The agent whose raw WebSocket frames the service page previews. */
   readonly watchedAgentId = signal<string | undefined>(undefined);
@@ -113,6 +115,8 @@ export class Agents {
       });
     } catch (err) {
       this.notify.error(err);
+    } finally {
+      this.loaded.set(true);
     }
   }
 
@@ -193,6 +197,7 @@ export class Agents {
   private handle(msg: DashboardMessage): void {
     switch (msg.type) {
       case 'agents.snapshot':
+        this.loaded.set(true);
         this.map.update((prev) => {
           const next: AgentsMap = { ...prev };
           const seen = new Set<string>();

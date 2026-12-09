@@ -1,0 +1,107 @@
+<div class="head">
+  <h2 class="card-title">{{ snapshot().name }}</h2>
+  <div class="chips">
+    <gk-badge [status]="connection().status" [matTooltip]="connection().key | translate: connection().params"
+      [attr.aria-label]="connection().key | translate: connection().params">
+      <gk-icon [name]="connection().icon" [size]="16" />
+    </gk-badge>
+    <gk-badge [status]="flow().status">
+      <gk-icon [name]="flow().icon" [size]="16" />{{ flow().key | translate }}
+    </gk-badge>
+    @if (snapshot().override_source === 'charger') {
+      <gk-badge status="active" [matTooltip]="'monitor.battery.evHint' | translate">
+        <gk-icon name="ev_station" [size]="16" />{{ 'monitor.battery.ev' | translate }}
+      </gk-badge>
+    } @else if (snapshot().override_source === 'manual') {
+      <gk-badge status="active" [matTooltip]="'monitor.battery.manualHint' | translate">
+        {{ 'monitor.battery.manualOverride' | translate }}
+      </gk-badge>
+    }
+    @if (goalReachedToday()) {
+      <gk-badge status="ok" [matTooltip]="'monitor.battery.goalHint' | translate">
+        <gk-icon name="check_circle" [size]="16" />{{ 'monitor.battery.goal' | translate }}
+      </gk-badge>
+    }
+  </div>
+</div>
+
+<div class="readings">
+  @for (r of readings(); track r.label) {
+    <gk-metric [label]="r.label" [value]="r.value" [hint]="r.hint" [qualifier]="r.qualifier" />
+  }
+</div>
+
+<div class="controls">
+  @if (disabledReason(); as reason) {
+    <div class="notice">{{ reason | translate }}</div>
+  }
+
+  <div class="power">
+    <mat-form-field>
+      <mat-label>{{ 'monitor.commands.power' | translate }}</mat-label>
+      <input matInput type="number" min="0" step="100" [disabled]="disabled()"
+        [ngModel]="power()" (ngModelChange)="power.set($event)" />
+      <span matTextSuffix>W</span>
+    </mat-form-field>
+  </div>
+
+  <div class="pair">
+    <button matButton="filled" class="discharge" type="button" [disabled]="disabled()"
+      (click)="send('start_discharge', { power: power() })">
+      <gk-icon name="play_arrow" [size]="18" />{{ label('start_discharge', 'monitor.commands.startDischarge') | translate }}
+    </button>
+    <button matButton="outlined" class="danger" type="button" [disabled]="disabled()" (click)="send('stop_discharge')"
+      [attr.aria-label]="'monitor.commands.stopDischarge' | translate">
+      <gk-icon name="stop" [size]="18" />{{ label('stop_discharge', 'monitor.commands.stopDischarge') | translate }}
+    </button>
+  </div>
+
+  <div class="pair">
+    <button matButton="filled" class="charge" type="button" [disabled]="disabled()"
+      (click)="send('start_charge', { power: power() })">
+      <gk-icon name="play_arrow" [size]="18" />{{ label('start_charge', 'monitor.commands.startCharge') | translate }}
+    </button>
+    <button matButton="outlined" class="danger" type="button" [disabled]="disabled()" (click)="send('stop_charge')"
+      [attr.aria-label]="'monitor.commands.stopCharge' | translate">
+      <gk-icon name="stop" [size]="18" />{{ label('stop_charge', 'monitor.commands.stopCharge') | translate }}
+    </button>
+  </div>
+
+  @if (!hasConfigLimits()) {
+    <div class="group">
+      <span class="section-label">{{ 'monitor.commands.limits' | translate }}</span>
+      <div class="limits">
+        <mat-form-field>
+          <mat-label>{{ 'monitor.commands.powerLimit' | translate }}</mat-label>
+          <input matInput type="number" min="0" step="100" [disabled]="disabled()"
+            [ngModel]="powerLimit()" (ngModelChange)="powerLimit.set($event)" />
+          <span matTextSuffix>W</span>
+        </mat-form-field>
+        <mat-form-field>
+          <mat-label>{{ 'monitor.commands.socLimit' | translate }}</mat-label>
+          <input matInput type="number" min="0" max="100" [disabled]="disabled()"
+            [ngModel]="socLimit()" (ngModelChange)="socLimit.set($event)" />
+          <span matTextSuffix>%</span>
+        </mat-form-field>
+      </div>
+      <button matButton="outlined" type="button" [disabled]="disabled()"
+        (click)="send('set_limits', { power_limit: powerLimit(), soc_limit: socLimit() })">
+        {{ label('set_limits', 'monitor.commands.updateLimits') | translate }}
+      </button>
+    </div>
+  }
+
+  <div class="group">
+    <span class="section-label">{{ 'monitor.commands.mode' | translate }}</span>
+    <div class="pair">
+      <button matButton="outlined" type="button" [disabled]="disabled()" [class.on]="mode() === 'manual'"
+        [matTooltip]="'monitor.commands.manualHint' | translate" (click)="send('force_mode', { mode: 'manual' })">
+        {{ 'monitor.commands.toManual' | translate }}
+      </button>
+      <button matButton="outlined" type="button" [disabled]="disabled()" [class.on]="mode() === 'auto'"
+        [matTooltip]="'monitor.commands.autoHint' | translate" (click)="send('force_mode', { mode: 'auto' })">
+        {{ 'monitor.commands.toAuto' | translate }}
+      </button>
+    </div>
+  </div>
+</div>

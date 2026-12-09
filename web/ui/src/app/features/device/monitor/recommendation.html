@@ -1,0 +1,112 @@
+@if (!auth.loggedIn()) {
+  <div class="notice">
+    {{ 'monitor.rec.loginHint' | translate }}
+    <a routerLink="/login">{{ 'shell.login' | translate }}</a>
+  </div>
+} @else if (sites().length) {
+  <div class="card-header">
+    <div class="title">
+      <h2 class="card-title">
+        {{ 'monitor.rec.title' | translate }}
+        @if (rec(); as r) {
+          <span class="date">{{ dateLabel(r.date) }}</span>
+        }
+      </h2>
+      <span class="sub">
+        {{ 'monitor.rec.adviceOnly' | translate }}
+        @if (payload(); as p) {
+          · {{ 'monitor.rec.computed' | translate }} <gk-time [value]="p.computed_at" />
+        }
+      </span>
+    </div>
+    <div class="row">
+      @if (sites().length > 1) {
+        <mat-form-field class="select">
+          <mat-label>{{ 'monitor.battery.label' | translate }}</mat-label>
+          <mat-select [value]="battery()" (valueChange)="battery.set($event)">
+            @for (s of sites(); track s.battery) {
+              <mat-option [value]="s.battery">{{ s.battery }}</mat-option>
+            }
+          </mat-select>
+        </mat-form-field>
+      }
+      <button matButton="outlined" type="button" (click)="recompute()" [disabled]="busy()">
+        <gk-icon [name]="busy() ? 'hourglass_empty' : 'refresh'" [size]="18" />
+        {{ (busy() ? 'monitor.rec.computing' : 'monitor.rec.recompute') | translate }}
+      </button>
+    </div>
+  </div>
+
+  @if (error(); as e) {
+    <div class="notice error">{{ e }}</div>
+  }
+
+  <div class="split">
+    <div class="advice">
+      @if (rec() && !payload() && !error()) {
+        <p class="muted">{{ 'monitor.rec.notComputed' | translate }}</p>
+      }
+      @if (payload(); as p) {
+        <ul class="summary">
+          @for (line of p.summary; track $index) {
+            <li>{{ line }}</li>
+          }
+        </ul>
+        <div class="facts">
+          @for (f of facts(); track $index) {
+            <span>{{ f }}</span>
+          }
+        </div>
+        <div class="bars" role="img" [attr.aria-label]="'monitor.rec.barsLabel' | translate">
+          <div class="bar-row">
+            <span class="bl">€/kWh</span>
+            @for (b of bars(); track b.key) {
+              <div class="cell" [matTooltip]="b.title">
+                <div class="bar price" [class.hold]="b.hold" [class.charge]="b.charge" [style.height.%]="b.price"></div>
+              </div>
+            }
+          </div>
+          <div class="bar-row">
+            <span class="bl">kW</span>
+            @for (b of bars(); track b.key) {
+              <div class="cell" [matTooltip]="b.title">
+                <div class="bar load" [style.height.%]="b.load"></div>
+                <div class="bar pv" [style.height.%]="b.pv"></div>
+              </div>
+            }
+          </div>
+          <div class="bar-row axis">
+            <span class="bl"></span>
+            @for (b of bars(); track b.key; let i = $index) {
+              <div class="cell">{{ i % 3 === 0 ? b.local : '' }}</div>
+            }
+          </div>
+          <div class="legend">
+            <span><i class="sw price"></i>{{ 'monitor.rec.legendPrice' | translate }}</span>
+            <span><i class="sw hold"></i>{{ 'monitor.rec.hold' | translate }}</span>
+            <span><i class="sw charge"></i>{{ 'monitor.rec.gridCharge' | translate }}</span>
+            <span><i class="sw load"></i>{{ 'monitor.rec.legendLoad' | translate }}</span>
+            <span><i class="sw pv"></i>PV</span>
+          </div>
+        </div>
+      }
+    </div>
+
+    @if (evals().length) {
+      <div class="evals">
+        <h3>{{ 'monitor.rec.evalTitle' | translate }}</h3>
+        <p class="muted small">{{ 'monitor.rec.evalSub' | translate }}</p>
+        <gk-table [rows]="evals()" [columns]="columns()" [compact]="true" [trackBy]="trackDate">
+          <ng-template gkCell="date" let-row>{{ row.date | gkDate: 'weekday' }}</ng-template>
+          <ng-template gkCell="actual_eur" let-row>{{ row.actual_eur | num: 2 }}</ng-template>
+          <ng-template gkCell="self_eur" let-row>{{ row.self_eur | num: 2 }}</ng-template>
+          <ng-template gkCell="recommended_eur" let-row>{{ row.recommended_eur | num: 2 }}</ng-template>
+          <ng-template gkCell="optimal_eur" let-row>{{ row.optimal_eur | num: 2 }}</ng-template>
+          <ng-template gkCell="coverage" let-row>
+            <span [class.warn]="row.coverage < 0.95">{{ row.coverage * 100 | pct }}</span>
+          </ng-template>
+        </gk-table>
+      </div>
+    }
+  </div>
+}
