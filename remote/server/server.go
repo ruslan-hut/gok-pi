@@ -48,7 +48,9 @@ import (
 	"gok-pi/battery/entity"
 	"gok-pi/electricity/autoschedule"
 	"gok-pi/electricity/pricefetcher"
+	"gok-pi/electricity/pvforecast"
 	"gok-pi/remote/server/email"
+	"gok-pi/remote/server/recommend"
 	"gok-pi/remote/server/sessiondb"
 
 	"github.com/gorilla/websocket"
@@ -86,6 +88,10 @@ type Server struct {
 
 	emailBrevo     *email.BrevoClient
 	emailScheduler *email.Scheduler
+
+	// recommend computes the daily battery recommendations; nil when none
+	// is configured.
+	recommend *recommend.Service
 
 	// agentWatch raises an alert when an agent stops coming back. It is separate
 	// from the telemetry stall check: that one watches a live connection, this one
@@ -157,6 +163,13 @@ func New(cfg Config, log *slog.Logger) *Server {
 	}
 
 	srv.agentWatch = newAgentWatcher(store.agentIDs(), time.Now())
+
+	if rec, err := recommend.New(log, cfg.Recommendations, sessDB, prices.Client(), pvforecast.NewClient(log)); err != nil {
+		log.Error("recommendations misconfigured; disabled", slog.Any("error", err))
+	} else if sites := rec.Sites(); len(sites) > 0 {
+		srv.recommend = rec
+		log.Info("site recommendations enabled", slog.Int("sites", len(sites)))
+	}
 
 	if sessDB != nil {
 		srv.telemetry = newTelemetryRecorder(log, sessDB)
@@ -244,6 +257,9 @@ func (s *Server) ListenAndServe(addr string) error {
 	go s.runSessionCleanup(ctx)
 	go s.runChargerSweeper(ctx)
 	go s.runTelemetryRecorder(ctx)
+	if s.recommend != nil {
+		go s.recommend.Run(ctx)
+	}
 	if s.emailScheduler != nil {
 		go s.emailScheduler.Run(ctx)
 	}
@@ -276,6 +292,10 @@ func (s *Server) ListenAndServe(addr string) error {
 	mux.HandleFunc("/api/site-power", s.handleSitePower)
 	mux.HandleFunc("/api/charger-links", s.requireAuthForWrites(s.handleChargerLinks))
 	mux.HandleFunc("/api/charger-sessions", s.handleChargerSessions)
+	// Battery recommendations carry the site's costs: logged-in users only.
+	mux.HandleFunc("/api/recommendation", s.requireAuth(s.handleRecommendation))
+	mux.HandleFunc("/api/recommendation/evaluations", s.requireAuth(s.handleRecommendationEvaluations))
+	mux.HandleFunc("/api/recommendation/sites", s.requireAuth(s.handleRecommendationSites))
 
 	if s.cfg.UIStaticDir != "" {
 		fs := http.FileServer(http.Dir(s.cfg.UIStaticDir))

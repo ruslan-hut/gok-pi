@@ -20,6 +20,7 @@ import (
 
 	"gok-pi/remote/server"
 	"gok-pi/remote/server/email"
+	"gok-pi/remote/server/recommend"
 )
 
 type CSConfig struct {
@@ -41,6 +42,9 @@ type CSConfig struct {
 	ChargerToken    string `yaml:"charger_token" env:"GOK_CHARGER_TOKEN" env-default:""`
 	ChargerLinks    string `yaml:"charger_links" env-default:"data/charger-links.json"`
 	ChargerSessions string `yaml:"charger_sessions" env-default:"data/charger-sessions.json"`
+
+	// Daily battery recommendations (advice only); see doc/site-recommendation.md.
+	Recommendations []recommend.Config `yaml:"recommendations"`
 }
 
 func main() {
@@ -90,6 +94,8 @@ func main() {
 		ChargerWebhookToken: strings.TrimSpace(cfg.ChargerToken),
 		ChargerLinks:        strings.TrimSpace(cfg.ChargerLinks),
 		ChargerSessions:     strings.TrimSpace(cfg.ChargerSessions),
+
+		Recommendations: cfg.Recommendations,
 	}, logger)
 
 	logger.Info("starting control server", slog.String("addr", cfg.Addr))

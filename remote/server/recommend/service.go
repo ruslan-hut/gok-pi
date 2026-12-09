@@ -28,6 +28,8 @@ var (
 	ErrDayNotOver = errors.New("day has not ended yet")
 	// ErrNoTelemetry: too little history to evaluate the day.
 	ErrNoTelemetry = errors.New("not enough telemetry for the day")
+	// ErrBadDate: a date that is not YYYY-MM-DD.
+	ErrBadDate = errors.New("date must be YYYY-MM-DD")
 )
 
 const (
@@ -161,7 +163,7 @@ func (s *Service) ResolveDate(agent, battery, date string) (string, error) {
 		return s.Tomorrow(st), nil
 	}
 	if _, err := time.ParseInLocation("2006-01-02", date, st.loc); err != nil {
-		return "", fmt.Errorf("date %q: want YYYY-MM-DD", date)
+		return "", fmt.Errorf("%w: %q", ErrBadDate, date)
 	}
 	return date, nil
 }
@@ -170,7 +172,7 @@ func (s *Service) ResolveDate(agent, battery, date string) (string, error) {
 func (st *site) dayBounds(date string) (time.Time, time.Time, []time.Time, error) {
 	d, err := time.ParseInLocation("2006-01-02", date, st.loc)
 	if err != nil {
-		return time.Time{}, time.Time{}, nil, fmt.Errorf("date %q: want YYYY-MM-DD", date)
+		return time.Time{}, time.Time{}, nil, fmt.Errorf("%w: %q", ErrBadDate, date)
 	}
 	start := d
 	end := time.Date(d.Year(), d.Month(), d.Day()+1, 0, 0, 0, 0, st.loc)

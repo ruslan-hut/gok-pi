@@ -13,6 +13,7 @@ import (
 	"gok-pi/battery/entity"
 	"gok-pi/metrics/observers"
 	"gok-pi/remote/server/email"
+	"gok-pi/remote/server/recommend"
 )
 
 // HTTP header keys used for agent authentication and identification during WebSocket upgrade.
@@ -40,6 +41,10 @@ type Config struct {
 	ChargerWebhookToken string // Shared secret evsys presents on /api/webhooks/evsys
 	ChargerLinks        string // Path to charger-links.json
 	ChargerSessions     string // Path to charger-sessions.json
+
+	// Daily battery recommendations per agent and battery (P-179); advice
+	// only, nothing is written to a battery. See doc/site-recommendation.md.
+	Recommendations []recommend.Config
 }
 
 // TelemetrySnapshot is an alias for observers.Snapshot to avoid duplicating the struct definition.
