@@ -44,6 +44,8 @@ export class BatteryCard {
   protected readonly powerLimit = signal<number | null>(500);
   protected readonly socLimit = signal<number | null>(50);
   protected readonly sent = signal<string | null>(null);
+  /** Commands are rare, so the card opens with them folded away. */
+  protected readonly commandsOpen = signal(false);
   private sentTimer: ReturnType<typeof setTimeout> | undefined;
 
   constructor() {

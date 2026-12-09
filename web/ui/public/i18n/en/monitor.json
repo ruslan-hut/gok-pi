@@ -60,6 +60,7 @@
       "modeHint": "Manual: the battery follows commands and schedules from here. Auto: it runs its own built-in logic. Service: a vendor maintenance state."
     },
     "commands": {
+      "title": "Commands",
       "loginHint": "Sign in to send commands.",
       "offlineHint": "The agent is offline; commands are disabled until it reconnects.",
       "power": "Power",

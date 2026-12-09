@@ -31,7 +31,14 @@
   }
 </div>
 
-<div class="controls">
+<button type="button" class="toggle" [attr.aria-expanded]="commandsOpen()" aria-controls="commands"
+  (click)="commandsOpen.set(!commandsOpen())">
+  <span class="section-label">{{ 'monitor.commands.title' | translate }}</span>
+  <gk-icon name="keyboard_arrow_down" [size]="20" [class.open]="commandsOpen()" />
+</button>
+
+@if (commandsOpen()) {
+<div class="controls" id="commands">
   @if (disabledReason(); as reason) {
     <div class="notice">{{ reason | translate }}</div>
   }
@@ -105,3 +112,4 @@
     </div>
   </div>
 </div>
+}

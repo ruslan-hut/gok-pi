@@ -60,6 +60,7 @@
       "modeHint": "Manual: la batería sigue órdenes y horarios de aquí. Automático: usa su propia lógica. Servicio: estado de mantenimiento del fabricante."
     },
     "commands": {
+      "title": "Comandos",
       "loginHint": "Inicie sesión para enviar órdenes.",
       "offlineHint": "El agente está desconectado; las órdenes están desactivadas hasta que se reconecte.",
       "power": "Potencia",
