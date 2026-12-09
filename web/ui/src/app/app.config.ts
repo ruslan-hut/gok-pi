@@ -17,6 +17,7 @@ import { DeviceReuseStrategy } from './core/reuse';
 import { PartsLoader } from './core/i18n';
 import { Language } from './core/language';
 import { Agents } from './core/agents';
+import { Auth } from './core/auth';
 import { GK_LABELS, GK_LOCALE } from './kit';
 
 export const appConfig: ApplicationConfig = {
@@ -36,9 +37,10 @@ export const appConfig: ApplicationConfig = {
     { provide: GK_LABELS, useFactory: () => inject(Language).kitLabels },
     provideAppInitializer(async () => {
       const language = inject(Language);
-      const agents = inject(Agents);
-      await language.init();
-      agents.start();
+      const auth = inject(Auth);
+      // Agents follows the session: it connects once signed in.
+      inject(Agents);
+      await Promise.all([language.init(), auth.init()]);
     }),
     provideServiceWorker('ngsw-worker.js', {
       enabled: !isDevMode(),

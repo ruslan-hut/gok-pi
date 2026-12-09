@@ -12,9 +12,9 @@ type uiConnection struct {
 	conn *websocket.Conn
 	s    *Server
 
-	// authed is set when the socket was opened with a valid session token; the
-	// rest of the sockets are the public read-only dashboard.
-	authed bool
+	// token is the UI session the socket was opened with; the socket is
+	// closed when that session ends.
+	token string
 
 	send chan interface{}
 	done chan struct{}

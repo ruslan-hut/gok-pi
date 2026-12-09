@@ -89,6 +89,7 @@ jobs:
           GOK_CHARGER_TOKEN: ${{ secrets.GOK_CHARGER_TOKEN }}
           GOK_RECOMMENDATIONS: ${{ secrets.GOK_RECOMMENDATIONS }}
           GOK_SERVICE_TOKEN: ${{ secrets.GOK_SERVICE_TOKEN }}
+          GOK_OAUTH_CLIENT_SECRET: ${{ secrets.GOK_OAUTH_CLIENT_SECRET }}
         run: |
           set -euo pipefail
           : "${CONTROL_ADDR:=:8080}"
@@ -96,6 +97,7 @@ jobs:
           : "${GOK_BREVO_SENDER_NAME:=GOK-Pi}"
           : "${GOK_CHARGER_TOKEN:=}"
           : "${GOK_SERVICE_TOKEN:=}"
+          : "${GOK_OAUTH_CLIENT_SECRET:=}"
 
           # yq-style YAML scalar quoter: escape backslash and double quote, wrap in "..."
           quote() {
@@ -115,6 +117,15 @@ jobs:
             echo 'log_file: "/var/log/gok-cs.log"'
             echo "ui_username: $(quote "${GOK_UI_USERNAME}")"
             echo "ui_password: $(quote "${GOK_UI_PASSWORD}")"
+            # Sign-in with Wattbrews accounts (evsys-back OAuth). Without the
+            # client secret only the fallback ui_username/ui_password works.
+            if [ -n "${GOK_OAUTH_CLIENT_SECRET}" ]; then
+              echo "oauth:"
+              echo '  issuer: "https://wattbrews.me/api/v1/oauth"'
+              echo '  client_id: "gok-pi"'
+              echo "  client_secret: $(quote "${GOK_OAUTH_CLIENT_SECRET}")"
+              echo '  redirect_uri: "https://bat.wattbrews.es/api/auth/callback"'
+            fi
             echo ""
             echo "# Email reports (Brevo). Set GOK_BREVO_* secrets to enable."
             echo "email_provider:"

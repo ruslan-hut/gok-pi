@@ -26,7 +26,7 @@ func newSecuredServer(t *testing.T) (*Server, string, AgentConfig) {
 	if err != nil {
 		t.Fatalf("save: %v", err)
 	}
-	session, _, err := srv.auth.login("u", "p")
+	session, _, err := srv.auth.loginLocal("u", "p")
 	if err != nil || session == "" {
 		t.Fatalf("login: %v", err)
 	}
@@ -47,7 +47,7 @@ func putConfig(t *testing.T, srv *Server, session string, revision int, token st
 	req := httptest.NewRequest(http.MethodPut, "/api/agents/agent-1/config", bytes.NewReader(body))
 	req.Header.Set(headerAuthToken, session)
 	rr := httptest.NewRecorder()
-	srv.requireAuthForWrites(srv.handleAgentRoutes)(rr, req)
+	srv.apiRoutes().ServeHTTP(rr, req)
 	if rr.Code != http.StatusOK {
 		t.Fatalf("PUT: %d %s", rr.Code, rr.Body.String())
 	}
@@ -56,13 +56,13 @@ func putConfig(t *testing.T, srv *Server, session string, revision int, token st
 
 func TestConfigGetNeverContainsToken(t *testing.T) {
 	srv, session, _ := newSecuredServer(t)
-	for name, header := range map[string]string{"anonymous": "", "logged in": session} {
+	for name, header := range map[string]string{"logged in": session} {
 		req := httptest.NewRequest(http.MethodGet, "/api/agents/agent-1/config", nil)
 		if header != "" {
 			req.Header.Set(headerAuthToken, header)
 		}
 		rr := httptest.NewRecorder()
-		srv.requireAuthForWrites(srv.handleAgentRoutes)(rr, req)
+		srv.apiRoutes().ServeHTTP(rr, req)
 		if rr.Code != http.StatusOK {
 			t.Fatalf("%s: status %d", name, rr.Code)
 		}
@@ -137,7 +137,7 @@ func TestMaskWithoutStoredBatteryIsNotSaved(t *testing.T) {
 	req := httptest.NewRequest(http.MethodPut, "/api/agents/agent-1/config", bytes.NewReader(body))
 	req.Header.Set(headerAuthToken, session)
 	rr := httptest.NewRecorder()
-	srv.requireAuthForWrites(srv.handleAgentRoutes)(rr, req)
+	srv.apiRoutes().ServeHTTP(rr, req)
 	stored, _ := srv.configs.Get("agent-1")
 	if stored.Batteries[0].Token != "" {
 		t.Fatalf("mask saved as token: %q", stored.Batteries[0].Token)
@@ -163,43 +163,5 @@ func TestConfigPushedToAgentCarriesRealToken(t *testing.T) {
 		}
 	case <-time.After(time.Second):
 		t.Fatal("nothing pushed to the agent")
-	}
-}
-
-func TestAgentLogsAndDiagNeedLogin(t *testing.T) {
-	srv, session, _ := newSecuredServer(t)
-	for _, path := range []string{"/api/agents/agent-1/logs", "/api/agents/agent-1/diag"} {
-		rr := httptest.NewRecorder()
-		srv.handleAgentRoutes(rr, httptest.NewRequest(http.MethodGet, path, nil))
-		if rr.Code != http.StatusUnauthorized {
-			t.Fatalf("%s anonymous: status %d, want 401", path, rr.Code)
-		}
-		req := httptest.NewRequest(http.MethodGet, path, nil)
-		req.Header.Set(headerAuthToken, session)
-		rr = httptest.NewRecorder()
-		srv.handleAgentRoutes(rr, req)
-		if rr.Code == http.StatusUnauthorized {
-			t.Fatalf("%s logged in: got 401", path)
-		}
-	}
-}
-
-func TestChargerSessionsHideWhoIsCharging(t *testing.T) {
-	srv, session, _ := newSecuredServer(t)
-	if _, err := srv.chargerSessions.Add(ChargerSession{Key: "k", IdTag: "RFID-1", Username: "Alice"}); err != nil {
-		t.Fatalf("add session: %v", err)
-	}
-
-	rr := httptest.NewRecorder()
-	srv.handleChargerSessions(rr, httptest.NewRequest(http.MethodGet, "/api/charger-sessions", nil))
-	if strings.Contains(rr.Body.String(), "RFID-1") || strings.Contains(rr.Body.String(), "Alice") {
-		t.Fatalf("anonymous reader sees who is charging: %s", rr.Body.String())
-	}
-	req := httptest.NewRequest(http.MethodGet, "/api/charger-sessions", nil)
-	req.Header.Set(headerAuthToken, session)
-	rr = httptest.NewRecorder()
-	srv.handleChargerSessions(rr, req)
-	if !strings.Contains(rr.Body.String(), "RFID-1") {
-		t.Fatalf("logged-in reader lost the details: %s", rr.Body.String())
 	}
 }

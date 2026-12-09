@@ -16,7 +16,8 @@ from environment variables. Template: `deploy/gok-cs.config.example`.
 | `version_file` | `GOK_CONTROL_VERSION_FILE` | `VERSION` | manifest name under `/downloads` |
 | `config_store` | | `data/agent-configs.json` | per-agent config store |
 | `session_db` | | `data/sessions.db` | SQLite session/history DB |
-| `ui_username` / `ui_password` | `GOK_UI_USERNAME` / `GOK_UI_PASSWORD` | — | UI login; empty disables auth |
+| `ui_username` / `ui_password` | `GOK_UI_USERNAME` / `GOK_UI_PASSWORD` | — | fallback sign-in (admin); see [access.md](access.md) |
+| `oauth` | `GOK_OAUTH_CLIENT_SECRET` and others | — | sign-in with Wattbrews; see [access.md](access.md) |
 | `log_file` | `GOK_CS_LOG_FILE` | stdout | |
 | `email_provider` | | disabled | Brevo credentials for reports and alerts |
 | `email_state` | | `data/email-reports-state.json` | last-sent report dates |
@@ -42,7 +43,9 @@ Secrets: `DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_SSH_KEY`, `DEPLOY_PATH`,
 `DEPLOY_RESTART_CMD` (optional), `CONTROL_ADDR`, `CONTROL_SECRET`,
 `CONTROL_AGENT_BINARY`, `GOK_UI_USERNAME`, `GOK_UI_PASSWORD`,
 `GOK_BREVO_ENABLED`, `GOK_BREVO_API_KEY`, `GOK_BREVO_SENDER_NAME`,
-`GOK_BREVO_SENDER_EMAIL`, `GOK_CHARGER_TOKEN`.
+`GOK_BREVO_SENDER_EMAIL`, `GOK_CHARGER_TOKEN`, `GOK_SERVICE_TOKEN`,
+`GOK_RECOMMENDATIONS`, `GOK_OAUTH_CLIENT_SECRET` (same value as in evsys-back;
+without it only the fallback sign-in works).
 
 The agent binary and updater are published at
 `/downloads/gok-pi-agent-linux-arm64` and

@@ -25,21 +25,38 @@
     "language": "Idioma",
     "lightMode": "Cambiar a modo claro",
     "darkMode": "Cambiar a modo oscuro",
-    "login": "Iniciar sesión",
     "logout": "Cerrar sesión",
     "offline": "Sin conexión. Algunas funciones pueden no estar disponibles.",
     "updateAvailable": "Hay una nueva versión disponible.",
     "updateNow": "Actualizar",
-    "readonly": "Solo lectura. Inicie sesión para enviar órdenes y cambiar ajustes."
+    "readonly": "Acceso de solo lectura: las órdenes y los cambios requieren un administrador.",
+    "role": {
+      "admin": "Administrador",
+      "operator": "Operador"
+    },
+    "fallback": "acceso de reserva"
   },
   "login": {
     "title": "GOK-Pi",
-    "subtitle": "Inicie sesión para continuar",
+    "subtitle": "Inicie sesión con su cuenta de Wattbrews",
     "username": "Usuario",
     "password": "Contraseña",
     "signIn": "Entrar",
     "signingIn": "Entrando…",
-    "continue": "Continuar sin iniciar sesión"
+    "wattbrews": "Iniciar sesión con Wattbrews",
+    "wattbrewsOff": "El inicio de sesión con Wattbrews no está configurado en este servidor.",
+    "fallback": "Acceso de reserva",
+    "fallbackHint": "Para cuando Wattbrews no está disponible: la cuenta de administrador del propio servidor.",
+    "completing": "Iniciando sesión…",
+    "reason": {
+      "forbidden": "Su cuenta de Wattbrews no tiene acceso a GOK-Pi. Pida a un administrador el rol admin u operator.",
+      "denied": "Se canceló el inicio de sesión.",
+      "expired": "El inicio de sesión tardó demasiado o ya se usó. Inténtelo de nuevo.",
+      "unavailable": "El inicio de sesión con Wattbrews no está disponible ahora. Use el acceso de reserva.",
+      "failed": "No se pudo iniciar sesión con Wattbrews. Inténtelo de nuevo."
+    },
+    "unreachable": "No se puede contactar con el servidor. Puede que su sesión siga activa.",
+    "retry": "Reintentar"
   },
   "auth": {
     "invalid": "Usuario o contraseña incorrectos",
@@ -68,7 +85,7 @@
   },
   "errors": {
     "generic": "Algo ha fallado",
-    "loginRequired": "Inicie sesión para hacer esto.",
+    "loginRequired": "Su sesión ha terminado. Inicie sesión de nuevo.",
     "network": "No se puede contactar con el servidor.",
     "loadAgents": "No se pudieron cargar los dispositivos",
     "command": "El comando ha fallado",
@@ -92,7 +109,8 @@
     "loadRecSites": "No se pudieron cargar los sitios con recomendación",
     "loadRec": "No se pudo cargar la recomendación",
     "recompute": "El recálculo ha fallado",
-    "loadEvaluations": "No se pudieron cargar las evaluaciones"
+    "loadEvaluations": "No se pudieron cargar las evaluaciones",
+    "forbidden": "Solo un administrador puede hacer esto."
   },
   "agents": {
     "disconnected": "{{name}} desconectado"

@@ -1,6 +1,6 @@
 {
   "service": {
-    "loginRequired": "Sign in to use this action.",
+    "loginRequired": "Only an administrator can do this.",
     "agent": {
       "title": "Agent process",
       "id": "Agent ID",

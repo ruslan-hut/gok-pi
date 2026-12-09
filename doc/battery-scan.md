@@ -28,9 +28,8 @@ UI "Find battery" ──POST /api/agents/<id>/scan-battery──▶ control serv
 
 ## Using it
 
-**Tools** tab → **Find battery**. Visible to logged-in users only; the scan is
-read-only on the battery but it puts traffic on someone's LAN, so it is not
-something an anonymous reader of the dashboard can start.
+**Tools** tab → **Find battery**. Admins only ([access.md](access.md)); the
+scan is read-only on the battery but it puts traffic on someone's LAN.
 
 Leave **Address range** empty for the common case: the agent sweeps the /24
 around the battery's configured address, which is where a battery with a new

@@ -104,6 +104,14 @@ type Server struct {
 }
 
 func New(cfg Config, log *slog.Logger) *Server {
+	var oauth *oauthClient
+	switch o := cfg.OAuth; {
+	case o.enabled():
+		oauth = newOAuthClient(o, log)
+	case o.Issuer != "" || o.ClientID != "" || o.ClientSecret != "" || o.RedirectURI != "":
+		log.Error("oauth needs issuer, client_id, client_secret and redirect_uri; wattbrews sign-in disabled")
+	}
+
 	store, err := NewConfigStore(cfg.ConfigStore)
 	if err != nil {
 		log.With(slog.Any("error", err), slog.String("path", cfg.ConfigStore)).Error("initializing config store; falling back to in-memory")
@@ -155,7 +163,7 @@ func New(cfg Config, log *slog.Logger) *Server {
 		agents:      make(map[string]*agentConnection),
 		uiClient:    make(map[*uiConnection]struct{}),
 		configs:     store,
-		auth:        newAuthManager(cfg.UIUsername, cfg.UIPassword, log),
+		auth:        newAuthManager(cfg.UIUsername, cfg.UIPassword, oauth, log),
 		prices:      prices,
 		sessions:    sessions,
 		priceLimits: priceLimitsStore,
@@ -164,6 +172,13 @@ func New(cfg Config, log *slog.Logger) *Server {
 
 		chargerLinks:    NewChargerLinkStore(chargerLinksPath),
 		chargerSessions: newChargerSessionStore(chargerSessionsPath),
+	}
+
+	switch {
+	case !srv.auth.configured():
+		log.Error("no ui sign-in configured (oauth or ui_username/ui_password): nobody can open the dashboard")
+	case oauth == nil:
+		log.Info("ui sign-in: fallback only, wattbrews oauth not configured")
 	}
 
 	srv.agentWatch = newAgentWatcher(store.agentIDs(), time.Now())
@@ -261,6 +276,53 @@ func (s *Server) emailPriceLimits() email.PriceLimits {
 	}
 }
 
+// apiRoutes registers the API on a new mux; the UI files and downloads are
+// mounted by ListenAndServe. There is no public dashboard: everything the UI
+// reads needs an operator session, everything that changes state an admin
+// one (doc/access.md). Agents, the evsys webhook, site power and the service
+// API carry their own credentials.
+func (s *Server) apiRoutes() *http.ServeMux {
+	read := func(h http.HandlerFunc) http.HandlerFunc { return s.requireRole(roleOperator, h) }
+	readWrite := func(h http.HandlerFunc) http.HandlerFunc { return s.requireRoleFor(readOrWrite, h) }
+
+	mux := http.NewServeMux()
+
+	// Sign-in: Wattbrews accounts through evsys-back, or the fallback from the config.
+	mux.HandleFunc("/api/login", s.handleLogin)
+	mux.HandleFunc("/api/auth/methods", s.handleAuthMethods)
+	mux.HandleFunc("/api/auth/login", s.handleOAuthLogin)
+	mux.HandleFunc("/api/auth/callback", s.handleOAuthCallback)
+	mux.HandleFunc("/api/auth/me", s.handleAuthMe)
+	mux.HandleFunc("/api/auth/logout", s.handleAuthLogout)
+
+	// The UI socket checks its session before the upgrade.
+	mux.HandleFunc("/api/ui", s.handleUIWS)
+	mux.HandleFunc("/api/agents", read(s.handleAgents))
+	mux.HandleFunc("/api/agents/", s.requireRoleFor(agentRouteRole, s.handleAgentRoutes))
+	mux.HandleFunc("/api/prices", read(s.handlePrices))
+	mux.HandleFunc("/api/prices/export", read(s.handlePricesExport))
+	mux.HandleFunc("/api/price-limits", readWrite(s.handlePriceLimits))
+	mux.HandleFunc("/api/sessions", read(s.handleSessions))
+	mux.HandleFunc("/api/history", read(s.handleHistory))
+	mux.HandleFunc("/api/history/coverage", read(s.handleHistoryCoverage))
+	mux.HandleFunc("/api/db-stats", read(s.handleDBStats))
+	mux.HandleFunc("/api/db/records", read(s.handleDBRecords))
+	mux.HandleFunc("/api/email/status", read(s.handleEmailStatus))
+	mux.HandleFunc("/api/charger-links", readWrite(s.handleChargerLinks))
+	mux.HandleFunc("/api/charger-sessions", read(s.handleChargerSessions))
+	// POST recomputes the recommendation: admin.
+	mux.HandleFunc("/api/recommendation", readWrite(s.handleRecommendation))
+	mux.HandleFunc("/api/recommendation/evaluations", read(s.handleRecommendationEvaluations))
+	mux.HandleFunc("/api/recommendation/sites", read(s.handleRecommendationSites))
+
+	// Own credentials: the agents' shared secret, the evsys webhook token, the service token.
+	mux.HandleFunc("/api/agent", s.handleAgentWS)
+	mux.HandleFunc("/api/webhooks/evsys", s.handleEVSysWebhook)
+	mux.HandleFunc("/api/site-power", s.handleSitePower)
+	s.registerServiceAPI(mux)
+	return mux
+}
+
 func (s *Server) ListenAndServe(addr string) error {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -270,6 +332,7 @@ func (s *Server) ListenAndServe(addr string) error {
 	go s.runChargerSweeper(ctx)
 	go s.runTelemetryRecorder(ctx)
 	go s.runDailyTotals(ctx)
+	go s.runAuth(ctx)
 	if s.recommend != nil {
 		go s.recommend.Run(ctx)
 	}
@@ -277,42 +340,7 @@ func (s *Server) ListenAndServe(addr string) error {
 		go s.emailScheduler.Run(ctx)
 	}
 
-	mux := http.NewServeMux()
-	mux.HandleFunc("/api/login", s.handleLogin)
-	mux.HandleFunc("/api/agent", s.handleAgentWS)
-	// The UI supports a read-only public mode (overview, telemetry, prices) that
-	// works without login, so the telemetry WebSocket and agent list stay public.
-	mux.HandleFunc("/api/ui", s.handleUIWS)
-	mux.HandleFunc("/api/agents", s.handleAgents)
-	// requireAuthForWrites: GETs (agent list, config view, logs) are readable in the
-	// public read-only mode; only mutating methods (commands, config PUT, email-test)
-	// require a valid token.
-	mux.HandleFunc("/api/agents/", s.requireAuthForWrites(s.handleAgentRoutes))
-	mux.HandleFunc("/api/prices", s.handlePrices)
-	mux.HandleFunc("/api/prices/export", s.handlePricesExport)
-	// Price limits and charger links are operator settings: logged-in users only,
-	// reads included. /api/prices carries the limits only for a session too.
-	mux.HandleFunc("/api/price-limits", s.requireAuth(s.handlePriceLimits))
-	mux.HandleFunc("/api/sessions", s.handleSessions)
-	// History is read-only telemetry, same visibility as live telemetry and prices.
-	mux.HandleFunc("/api/history", s.handleHistory)
-	mux.HandleFunc("/api/history/coverage", s.handleHistoryCoverage)
-	mux.HandleFunc("/api/db-stats", s.handleDBStats)
-	mux.HandleFunc("/api/db/records", s.requireAuth(s.handleDBRecords))
-	mux.HandleFunc("/api/email/status", s.handleEmailStatus)
-	// EV charger integration: evsys authenticates with its own webhook token,
-	// so this endpoint is outside the UI auth scheme entirely.
-	mux.HandleFunc("/api/webhooks/evsys", s.handleEVSysWebhook)
-	// Site power for the evsys load balancer: read-only, same token as the webhook.
-	mux.HandleFunc("/api/site-power", s.handleSitePower)
-	mux.HandleFunc("/api/charger-links", s.requireAuth(s.handleChargerLinks))
-	mux.HandleFunc("/api/charger-sessions", s.handleChargerSessions)
-	// Battery recommendations carry the site's costs: logged-in users only.
-	mux.HandleFunc("/api/recommendation", s.requireAuth(s.handleRecommendation))
-	mux.HandleFunc("/api/recommendation/evaluations", s.requireAuth(s.handleRecommendationEvaluations))
-	mux.HandleFunc("/api/recommendation/sites", s.requireAuth(s.handleRecommendationSites))
-	// Read-only service API for evsys-back, with its own token.
-	s.registerServiceAPI(mux)
+	mux := s.apiRoutes()
 
 	if s.cfg.UIStaticDir != "" {
 		// The UI is built with base href "/", which is where nginx serves it in
@@ -399,14 +427,26 @@ func (s *Server) handleAgentWS(w http.ResponseWriter, r *http.Request) {
 	go ac.run()
 }
 
+// handleUIWS opens the live UI socket for an operator session. The browser
+// cannot set headers on a WebSocket, so the session token comes as ?token=.
 func (s *Server) handleUIWS(w http.ResponseWriter, r *http.Request) {
+	token := r.URL.Query().Get("token")
+	_, have, ok := s.auth.authenticate(token)
+	if !ok {
+		http.Error(w, "unauthorized", http.StatusUnauthorized)
+		return
+	}
+	if have < roleOperator {
+		http.Error(w, "forbidden", http.StatusForbidden)
+		return
+	}
 	conn, err := s.upgrader.Upgrade(w, r, nil)
 	if err != nil {
 		s.log.With(slog.String("remote", r.RemoteAddr)).Error("upgrade ui websocket", slog.Any("error", err))
 		return
 	}
 	client := newUIConnection(conn, s)
-	client.authed = s.auth.validateToken(r.URL.Query().Get("token"))
+	client.token = token
 
 	s.registerUI(client)
 	go client.run()
@@ -473,13 +513,6 @@ func (s *Server) handleAgentRoutes(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Agent logs and diagnostics are for the logged-in operator: they expose
-	// battery addresses and internals, and each request puts work on the agent.
-	if len(segments) == 2 && (segments[1] == "diag" || segments[1] == "logs") && !s.isLoggedIn(r) {
-		http.Error(w, "unauthorized", http.StatusUnauthorized)
-		return
-	}
-
 	if len(segments) == 2 && segments[1] == "diag" {
 		if r.Method != http.MethodGet && r.Method != http.MethodPost {
 			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
@@ -498,9 +531,8 @@ func (s *Server) handleAgentRoutes(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// POST only, which puts it behind requireAuthForWrites: a scan is read-only
-	// on the battery but it does put traffic on someone's LAN, so it is not
-	// something an anonymous reader of the dashboard gets to start.
+	// POST only, so admin: a scan is read-only on the battery but it does put
+	// traffic on someone's LAN.
 	if len(segments) == 2 && segments[1] == "scan-battery" {
 		if r.Method != http.MethodPost {
 			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
@@ -585,12 +617,6 @@ func (s *Server) handleAgentConfigGet(w http.ResponseWriter, _ *http.Request, ag
 		s.log.With(slog.Any("error", err)).Error("encode agent config response")
 		http.Error(w, "internal error", http.StatusInternalServerError)
 	}
-}
-
-// isLoggedIn reports whether the request carries a valid UI session (or the server
-// has no login configured).
-func (s *Server) isLoggedIn(r *http.Request) bool {
-	return s.auth.validateToken(r.Header.Get(headerAuthToken))
 }
 
 func (s *Server) handleAgentConfigPut(w http.ResponseWriter, r *http.Request, agentID string) {
@@ -858,34 +884,24 @@ func (s *Server) broadcastUI(message interface{}) {
 	}
 }
 
-// broadcastUISplit sends full to UI sockets that authenticated when they opened
-// and public to the rest. Each payload is marshaled once.
-func (s *Server) broadcastUISplit(full, public interface{}) {
-	fullData, err := json.Marshal(full)
-	if err != nil {
-		s.log.With(slog.Any("error", err)).Error("marshal ui broadcast")
-		return
-	}
-	publicData, err := json.Marshal(public)
-	if err != nil {
-		s.log.With(slog.Any("error", err)).Error("marshal ui broadcast")
-		return
-	}
-
+// closeEndedUISockets closes UI sockets whose session has ended: signed out,
+// expired, or cut off by evsys-back.
+func (s *Server) closeEndedUISockets() {
+	var ended []*uiConnection
 	s.uiMu.RLock()
-	defer s.uiMu.RUnlock()
-
 	for client := range s.uiClient {
-		if client.authed {
-			client.sendBytes(fullData)
-		} else {
-			client.sendBytes(publicData)
+		if _, _, ok := s.auth.authenticate(client.token); !ok {
+			ended = append(ended, client)
 		}
+	}
+	s.uiMu.RUnlock()
+	for _, client := range ended {
+		client.close()
 	}
 }
 
 func (s *Server) broadcastConfigUpdated(agentID string, cfg AgentConfig) {
-	// The UI socket is public: tokens are masked, the real ones only go to the
+	// Battery tokens are masked for the UI too; the real ones only go to the
 	// agent (pushConfigToAgent).
 	s.broadcastUI(UIConfigUpdate{
 		Type:    "config.updated",
@@ -1150,16 +1166,11 @@ func (s *Server) handlePrices(w http.ResponseWriter, r *http.Request) {
 
 	state := s.prices.GetState()
 
-	// Prices are public; the limits are an operator setting and are added only
-	// for a logged-in session.
+	limits := s.priceLimits.Get()
 	resp := struct {
 		pricefetcher.State
 		PriceLimits *PriceLimits `json:"price_limits,omitempty"`
-	}{State: state}
-	if s.auth.validateToken(r.Header.Get(headerAuthToken)) {
-		limits := s.priceLimits.Get()
-		resp.PriceLimits = &limits
-	}
+	}{State: state, PriceLimits: &limits}
 
 	w.Header().Set("Content-Type", "application/json")
 	if err := json.NewEncoder(w).Encode(resp); err != nil {

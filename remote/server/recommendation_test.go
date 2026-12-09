@@ -59,7 +59,7 @@ func recommendationServer(t *testing.T, withSite bool) *Server {
 
 func (s *Server) loginToken(t *testing.T) string {
 	t.Helper()
-	token, _, err := s.auth.login("u", "p")
+	token, _, err := s.auth.loginLocal("u", "p")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -68,7 +68,7 @@ func (s *Server) loginToken(t *testing.T) string {
 
 func TestRecommendationRequiresLogin(t *testing.T) {
 	srv := recommendationServer(t, true)
-	h := srv.requireAuth(srv.handleRecommendation)
+	h := srv.requireRoleFor(readOrWrite, srv.handleRecommendation)
 	rr := httptest.NewRecorder()
 	h(rr, httptest.NewRequest(http.MethodGet, "/api/recommendation?agent_id=agent-1&battery=BAT-001", nil))
 	if rr.Code != http.StatusUnauthorized {
@@ -83,7 +83,7 @@ func TestRecommendationEndpoints(t *testing.T) {
 		req := httptest.NewRequest(method, url, nil)
 		req.Header.Set(headerAuthToken, token)
 		rr := httptest.NewRecorder()
-		srv.requireAuth(h)(rr, req)
+		srv.requireRoleFor(readOrWrite, h)(rr, req)
 		return rr
 	}
 

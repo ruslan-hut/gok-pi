@@ -52,18 +52,23 @@ export class Agents {
 
   private readonly configListeners = new Set<(agentId: string, cfg: AgentConfig) => void>();
   private readonly prefetched = new Set<string>();
+  /** generation changes on every start/stop, so a response from a previous session is dropped. */
+  private generation = 0;
+  /** failedOpens counts sockets that closed without opening; a rejected token looks like that. */
+  private failedOpens = 0;
   private socket: WebSocket | null = null;
   private retryMs = 1000;
   private retryTimer: ReturnType<typeof setTimeout> | undefined;
-  private started = false;
 
   constructor() {
+    // The list and the socket follow the session: loaded and connected once
+    // signed in, dropped on sign-out, reconnected when the token changes.
     effect(() => {
+      const active = this.auth.loggedIn();
       this.auth.token();
-      untracked(() => {
-        if (this.started) this.reconnect();
-      });
+      untracked(() => (active ? this.start() : this.stop(true)));
     });
+    setInterval(() => this.refreshConnected(), 30_000);
     effect(() => {
       this.watchedAgentId();
       untracked(() => {
@@ -73,12 +78,26 @@ export class Agents {
     });
   }
 
-  start(): void {
-    if (this.started) return;
-    this.started = true;
+  private start(): void {
+    this.stop(false);
     this.load();
     this.connect();
-    setInterval(() => this.refreshConnected(), 30_000);
+  }
+
+  private stop(forget: boolean): void {
+    this.generation++;
+    this.failedOpens = 0;
+    clearTimeout(this.retryTimer);
+    const old = this.socket;
+    this.socket = null;
+    old?.close();
+    this.retryMs = 1000;
+    this.connectionActive.set(false);
+    if (forget) {
+      this.map.set({});
+      this.loaded.set(false);
+      this.prefetched.clear();
+    }
   }
 
   get(agentId: string): AgentSummaryWithDeviceName | undefined {
@@ -99,8 +118,10 @@ export class Agents {
   }
 
   private async load(): Promise<void> {
+    const gen = this.generation;
     try {
       const list = await this.api.fetchAgents();
+      if (gen !== this.generation) return;
       this.map.update((prev) => {
         const next = { ...prev };
         for (const agent of list) {
@@ -115,21 +136,24 @@ export class Agents {
       });
       for (const agent of list) this.prefetchConfig(agent.agent.id);
     } catch (err) {
-      this.notify.error(err);
+      if (gen === this.generation) this.notify.error(err);
     } finally {
-      this.loaded.set(true);
+      if (gen === this.generation) this.loaded.set(true);
     }
   }
 
   private prefetchConfig(agentId: string): void {
     if (this.prefetched.has(agentId)) return;
     this.prefetched.add(agentId);
+    const gen = this.generation;
     this.api
       .fetchAgentConfig(agentId)
       .then((cfg) => {
-        if (cfg) this.setDeviceName(agentId, cfg.device_name ?? '');
+        if (cfg && gen === this.generation) this.setDeviceName(agentId, cfg.device_name ?? '');
       })
-      .catch(() => this.prefetched.delete(agentId));
+      .catch(() => {
+        if (gen === this.generation) this.prefetched.delete(agentId);
+      });
   }
 
   private wsUrl(): string {
@@ -139,19 +163,13 @@ export class Agents {
     return `${protocol}://${location.host}/api/ui${q}`;
   }
 
-  private reconnect(): void {
-    clearTimeout(this.retryTimer);
-    const old = this.socket;
-    this.socket = null;
-    old?.close();
-    this.retryMs = 1000;
-    this.connect();
-  }
-
   private connect(): void {
     const socket = new WebSocket(this.wsUrl());
     this.socket = socket;
+    let opened = false;
     socket.onopen = () => {
+      opened = true;
+      this.failedOpens = 0;
       this.connectionActive.set(true);
       this.retryMs = 1000;
     };
@@ -168,6 +186,9 @@ export class Agents {
     socket.onclose = () => {
       if (this.socket !== socket) return;
       this.connectionActive.set(false);
+      // The server refuses a dead session before the upgrade, which the
+      // browser reports only as a close: ask whether the session still holds.
+      if (!opened && ++this.failedOpens % 3 === 0) void this.auth.init();
       this.retryTimer = setTimeout(() => {
         this.retryMs = Math.min(this.retryMs * 2, 8000);
         this.connect();

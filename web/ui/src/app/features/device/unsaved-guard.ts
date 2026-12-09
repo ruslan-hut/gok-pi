@@ -1,6 +1,7 @@
 import { inject } from '@angular/core';
 import { CanDeactivateFn } from '@angular/router';
 import { TranslateService } from '@ngx-translate/core';
+import { Auth } from '../../core/auth';
 import { Confirm } from '../../core/confirm';
 
 /** HasUnsavedChanges is implemented by pages that hold a draft. */
@@ -22,6 +23,8 @@ export const unsavedChangesGuard: CanDeactivateFn<HasUnsavedChanges> = async (
   next,
 ) => {
   if (!component?.hasUnsavedChanges()) return true;
+  // With the session gone the draft cannot be saved anyway; it outlives the page.
+  if (!inject(Auth).loggedIn()) return true;
   const section = /^(\/devices\/[^/]+\/config\/)/.exec(current.url)?.[1];
   if (section && next?.url.startsWith(section)) return true;
   const t = inject(TranslateService);

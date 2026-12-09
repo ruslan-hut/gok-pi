@@ -104,8 +104,7 @@
       "separate": "Charger links are saved separately from the device configuration.",
       "save": "Save charger links",
       "saved": "Charger links saved",
-      "minutes": "min",
-      "loginToView": "Sign in to see the charger links."
+      "minutes": "min"
     },
     "email": {
       "intro": "Daily, weekly and monthly reports, and offline alerts, for this device.",

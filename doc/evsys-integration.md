@@ -86,8 +86,8 @@ under the 24h outbox give-up window.
 ## 3. Link chargers to batteries
 
 Edit the links in the web UI (Config → Charger links), or `PUT` them to
-`/api/charger-links`. Reading and writing both need a UI session
-(`X-Auth-Token`); evsys-back reads the links through the service API
+`/api/charger-links`. Reading needs an operator session, writing an admin one
+([access.md](access.md)); evsys-back reads the links through the service API
 ([service-api.md](service-api.md)):
 
 ```json

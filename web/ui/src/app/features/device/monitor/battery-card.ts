@@ -52,9 +52,9 @@ export class BatteryCard {
     inject(DestroyRef).onDestroy(() => clearTimeout(this.sentTimer));
   }
 
-  protected readonly disabled = computed(() => this.ctx.readonly() || !this.ctx.online());
+  protected readonly disabled = computed(() => !this.ctx.online());
   protected readonly disabledReason = computed(() =>
-    this.ctx.readonly() ? 'monitor.commands.loginHint' : !this.ctx.online() ? 'monitor.commands.offlineHint' : null,
+    !this.ctx.online() ? 'monitor.commands.offlineHint' : null,
   );
 
   protected readonly powerInvalid = computed(() => !positive(this.power()));

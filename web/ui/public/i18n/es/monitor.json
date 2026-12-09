@@ -61,7 +61,6 @@
     },
     "commands": {
       "title": "Comandos",
-      "loginHint": "Inicie sesión para enviar órdenes.",
       "offlineHint": "El agente está desconectado; las órdenes están desactivadas hasta que se reconecte.",
       "power": "Potencia",
       "startDischarge": "Iniciar descarga",
@@ -103,7 +102,6 @@
     },
     "rec": {
       "title": "Recomendación",
-      "loginHint": "Inicie sesión para ver la recomendación de mañana para la batería.",
       "adviceOnly": "Solo consejo: no se envía nada a la batería",
       "computed": "calculada",
       "recompute": "Recalcular",

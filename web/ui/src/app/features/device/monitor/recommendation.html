@@ -1,9 +1,4 @@
-@if (!auth.loggedIn()) {
-  <div class="notice">
-    {{ 'monitor.rec.loginHint' | translate }}
-    <a routerLink="/login">{{ 'shell.login' | translate }}</a>
-  </div>
-} @else if (sites().length) {
+@if (sites().length) {
   <div class="card-header">
     <div class="title">
       <h2 class="card-title">
@@ -30,10 +25,12 @@
           </mat-select>
         </mat-form-field>
       }
-      <button matButton="outlined" type="button" (click)="recompute()" [disabled]="busy()">
-        <gk-icon [name]="busy() ? 'hourglass_empty' : 'refresh'" [size]="18" />
-        {{ (busy() ? 'monitor.rec.computing' : 'monitor.rec.recompute') | translate }}
-      </button>
+      @if (auth.isAdmin()) {
+        <button matButton="outlined" type="button" (click)="recompute()" [disabled]="busy()">
+          <gk-icon [name]="busy() ? 'hourglass_empty' : 'refresh'" [size]="18" />
+          {{ (busy() ? 'monitor.rec.computing' : 'monitor.rec.recompute') | translate }}
+        </button>
+      }
     </div>
   </div>
 

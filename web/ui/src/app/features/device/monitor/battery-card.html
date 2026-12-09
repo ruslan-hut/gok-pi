@@ -31,6 +31,8 @@
   }
 </div>
 
+<!-- Commands are for an admin; an operator only looks. -->
+@if (!ctx.readonly()) {
 <button type="button" class="toggle" [attr.aria-expanded]="commandsOpen()" aria-controls="commands"
   (click)="commandsOpen.set(!commandsOpen())">
   <span class="section-label">{{ 'monitor.commands.title' | translate }}</span>
@@ -112,4 +114,5 @@
     </div>
   </div>
 </div>
+}
 }

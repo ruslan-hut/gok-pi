@@ -3,7 +3,6 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatSelectModule } from '@angular/material/select';
 import { MatTooltip } from '@angular/material/tooltip';
-import { RouterLink } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
 import { Api } from '../../../core/api';
 import { Auth } from '../../../core/auth';
@@ -42,7 +41,6 @@ interface Bar {
     MatFormFieldModule,
     MatSelectModule,
     MatTooltip,
-    RouterLink,
     TranslatePipe,
     Table,
     Cell,
@@ -78,7 +76,7 @@ export class Recommendation {
   protected readonly error = signal<string | null>(null);
   protected readonly busy = signal(false);
 
-  protected readonly visible = computed(() => !this.auth.loggedIn() || this.sites().length > 0);
+  protected readonly visible = computed(() => this.sites().length > 0);
   protected readonly payload = computed(() => this.rec()?.recommendation?.payload ?? null);
 
   protected readonly columns = computed<TableColumn[]>(() => {

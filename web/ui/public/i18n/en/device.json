@@ -10,7 +10,7 @@
     "remoteChanged": "The configuration changed on the server while you were editing; your draft is unchanged.",
     "saved": "Configuration saved",
     "invalidJson": "Configuration JSON is invalid",
-    "loginToCommand": "Sign in to send commands.",
+    "loginToCommand": "Only an administrator can send commands.",
     "commandSent": "Command {{command}} sent to {{target}}",
     "unsavedTitle": "Unsaved changes",
     "unsavedMessage": "You have unsaved configuration changes. Leave and discard them?",

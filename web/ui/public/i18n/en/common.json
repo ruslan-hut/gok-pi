@@ -25,21 +25,38 @@
     "language": "Language",
     "lightMode": "Switch to light mode",
     "darkMode": "Switch to dark mode",
-    "login": "Sign in",
     "logout": "Sign out",
     "offline": "You are offline. Some features may be unavailable.",
     "updateAvailable": "A new version is available.",
     "updateNow": "Update now",
-    "readonly": "Read-only view. Sign in to send commands and change settings."
+    "readonly": "Read-only access: commands and changes need an administrator.",
+    "role": {
+      "admin": "Administrator",
+      "operator": "Operator"
+    },
+    "fallback": "fallback sign-in"
   },
   "login": {
     "title": "GOK-Pi",
-    "subtitle": "Sign in to continue",
+    "subtitle": "Sign in with your Wattbrews account",
     "username": "Username",
     "password": "Password",
     "signIn": "Sign in",
     "signingIn": "Signing in…",
-    "continue": "Continue without signing in"
+    "wattbrews": "Sign in with Wattbrews",
+    "wattbrewsOff": "Sign-in with Wattbrews is not configured on this server.",
+    "fallback": "Fallback sign-in",
+    "fallbackHint": "For when Wattbrews is unavailable: the server’s own administrator account.",
+    "completing": "Signing in…",
+    "reason": {
+      "forbidden": "Your Wattbrews account has no access to GOK-Pi. Ask an administrator for the admin or operator role.",
+      "denied": "Sign-in was cancelled.",
+      "expired": "The sign-in took too long or was already used. Try again.",
+      "unavailable": "Sign-in with Wattbrews is not available right now. Use the fallback sign-in.",
+      "failed": "Sign-in with Wattbrews failed. Try again."
+    },
+    "unreachable": "The server cannot be reached. Your session may still be valid.",
+    "retry": "Retry"
   },
   "auth": {
     "invalid": "Invalid username or password",
@@ -68,7 +85,7 @@
   },
   "errors": {
     "generic": "Something went wrong",
-    "loginRequired": "Sign in to do this.",
+    "loginRequired": "Your session has ended. Sign in again.",
     "network": "The server cannot be reached.",
     "loadAgents": "Failed to load agents",
     "command": "Command failed",
@@ -92,7 +109,8 @@
     "loadRecSites": "Failed to load recommendation sites",
     "loadRec": "Failed to load recommendation",
     "recompute": "Recompute failed",
-    "loadEvaluations": "Failed to load evaluations"
+    "loadEvaluations": "Failed to load evaluations",
+    "forbidden": "Only an administrator can do this."
   },
   "agents": {
     "disconnected": "{{name}} disconnected"

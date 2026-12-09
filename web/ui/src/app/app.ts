@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, effect, inject, untracked
 import { toSignal } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatTooltip } from '@angular/material/tooltip';
-import { NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
+import { NavigationEnd, Router, RouterOutlet } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
 import { filter, map } from 'rxjs';
 import { Agents, deviceLabel } from './core/agents';
@@ -15,7 +15,7 @@ import { Icon, NavItem, Segmented, Shell } from './kit';
 
 @Component({
   selector: 'gk-root',
-  imports: [RouterOutlet, RouterLink, Shell, Icon, Segmented, TranslatePipe, MatButtonModule, MatTooltip],
+  imports: [RouterOutlet, Shell, Icon, Segmented, TranslatePipe, MatButtonModule, MatTooltip],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './app.html',
   styleUrl: './app.css',
@@ -40,13 +40,16 @@ export class App {
   protected readonly isLogin = computed(() => this.url().startsWith('/login'));
 
   constructor() {
-    // A session that expires mid-visit re-runs the route guards, so a page
-    // that needs login moves to the login form instead of showing errors.
+    // A session that ends mid-visit (expired, revoked, server restart) moves
+    // to the sign-in page, which brings the user back here afterwards.
     let wasLoggedIn = this.auth.loggedIn();
     effect(() => {
       const loggedIn = this.auth.loggedIn();
-      if (wasLoggedIn && !loggedIn && !untracked(() => this.router.currentNavigation())) {
-        untracked(() => this.router.navigateByUrl(this.router.url, { onSameUrlNavigation: 'reload' }));
+      if (wasLoggedIn && !loggedIn) {
+        untracked(() => {
+          const url = this.router.url;
+          if (!url.startsWith('/login')) this.router.navigate(['/login'], { queryParams: { returnUrl: url } });
+        });
       }
       wasLoggedIn = loggedIn;
     });
@@ -79,9 +82,7 @@ export class App {
       { id: 'sites', label: t('nav.sites'), children: devices },
       { id: 'electricity', label: t('nav.electricity'), icon: 'electric_bolt', link: '/electricity' },
     ];
-    if (this.auth.loggedIn()) {
-      items.push({ id: 'sessions', label: t('nav.sessions'), icon: 'history', link: '/sessions' });
-    }
+    items.push({ id: 'sessions', label: t('nav.sessions'), icon: 'history', link: '/sessions' });
     items.push({ id: 'settings', label: t('nav.settings'), icon: 'tune', link: '/settings' });
     return items;
   });
@@ -90,8 +91,8 @@ export class App {
     if (lang) this.language.set(lang);
   }
 
-  protected logout(): void {
-    this.auth.logout();
-    this.router.navigateByUrl('/overview');
+  protected async logout(): Promise<void> {
+    // Leave first, while the session lasts, so an unsaved draft still asks.
+    if (await this.router.navigateByUrl('/login')) this.auth.logout();
   }
 }

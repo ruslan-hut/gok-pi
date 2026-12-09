@@ -61,7 +61,6 @@
     },
     "commands": {
       "title": "Commands",
-      "loginHint": "Sign in to send commands.",
       "offlineHint": "The agent is offline; commands are disabled until it reconnects.",
       "power": "Power",
       "startDischarge": "Start discharge",
@@ -103,7 +102,6 @@
     },
     "rec": {
       "title": "Recommendation",
-      "loginHint": "Sign in to see tomorrow's battery recommendation.",
       "adviceOnly": "Advice only: nothing is sent to the battery",
       "computed": "computed",
       "recompute": "Recompute",

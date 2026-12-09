@@ -3,129 +3,122 @@
     <h2>{{ 'configure.sections.chargers' | translate }}</h2>
     <p class="intro">{{ 'configure.chargers.intro' | translate }}</p>
   </div>
-  @if (!readonly() && !store.locked()) {
+  @if (!readonly()) {
     <button matButton="outlined" type="button" (click)="add()" [disabled]="busy()">
       <gk-icon name="add" />{{ 'configure.chargers.add' | translate }}
     </button>
   }
 </div>
 
-@if (store.locked()) {
-  <p class="muted">
-    {{ 'configure.chargers.loginToView' | translate }}
-    <a routerLink="/login" [queryParams]="{ returnUrl: returnUrl }">{{ 'shell.login' | translate }}</a>
-  </p>
+@if (store.sessions().length) {
+  <div class="notice sessions">
+    <gk-icon name="ev_station" [size]="18" />
+    <div>
+      <strong>{{ 'configure.chargers.activeSessions' | translate: { count: store.sessions().length } }}</strong>
+      @for (s of store.sessions(); track s.key) {
+        <div>
+          {{ 'configure.chargers.sessionLine' | translate: { battery: s.battery_name, point: s.charge_point_id } }}
+          <gk-time [value]="s.started_at" />
+        </div>
+      }
+    </div>
+  </div>
+}
+
+@if (store.error(); as e) {
+  <div class="notice error">{{ e }}</div>
+}
+
+@if (store.loading() && !store.loaded()) {
+  <p class="muted">{{ 'configure.chargers.loading' | translate }}</p>
 } @else {
-  @if (store.sessions().length) {
-    <div class="notice sessions">
-      <gk-icon name="ev_station" [size]="18" />
-      <div>
-        <strong>{{ 'configure.chargers.activeSessions' | translate: { count: store.sessions().length } }}</strong>
-        @for (s of store.sessions(); track s.key) {
-          <div>
-            {{ 'configure.chargers.sessionLine' | translate: { battery: s.battery_name, point: s.charge_point_id } }}
-            <gk-time [value]="s.started_at" />
-          </div>
+  @for (link of store.links(); track store.rowKey($index); let i = $index) {
+    <div class="card item">
+      <div class="item-head">
+        <h3>{{ link.name || ('configure.chargers.unnamed' | translate) }}</h3>
+        @if (active(link); as n) {
+          <gk-badge status="discharge" [matTooltip]="'configure.chargers.activeHelp' | translate">
+            {{ 'configure.chargers.active' | translate: { count: n } }}
+          </gk-badge>
+        }
+        <mat-slide-toggle [checked]="link.enabled" [disabled]="busy()" (change)="store.update(i, { enabled: $event.checked })">
+          {{ 'common.enabled' | translate }}
+        </mat-slide-toggle>
+        <span class="spacer"></span>
+        @if (!readonly()) {
+          <button matIconButton type="button" class="danger" (click)="remove(i)" [disabled]="busy()"
+            [matTooltip]="'configure.chargers.remove' | translate" [attr.aria-label]="'configure.chargers.remove' | translate">
+            <gk-icon name="delete" />
+          </button>
         }
       </div>
-    </div>
-  }
-
-  @if (store.error(); as e) {
-    <div class="notice error">{{ e }}</div>
-  }
-
-  @if (store.loading() && !store.loaded()) {
-    <p class="muted">{{ 'configure.chargers.loading' | translate }}</p>
-  } @else {
-    @for (link of store.links(); track store.rowKey($index); let i = $index) {
-      <div class="card item">
-        <div class="item-head">
-          <h3>{{ link.name || ('configure.chargers.unnamed' | translate) }}</h3>
-          @if (active(link); as n) {
-            <gk-badge status="discharge" [matTooltip]="'configure.chargers.activeHelp' | translate">
-              {{ 'configure.chargers.active' | translate: { count: n } }}
-            </gk-badge>
-          }
-          <mat-slide-toggle [checked]="link.enabled" [disabled]="busy()" (change)="store.update(i, { enabled: $event.checked })">
-            {{ 'common.enabled' | translate }}
-          </mat-slide-toggle>
-          <span class="spacer"></span>
-          @if (!readonly()) {
-            <button matIconButton type="button" class="danger" (click)="remove(i)" [disabled]="busy()"
-              [matTooltip]="'configure.chargers.remove' | translate" [attr.aria-label]="'configure.chargers.remove' | translate">
-              <gk-icon name="delete" />
-            </button>
-          }
-        </div>
-        <div class="form-grid">
-          <mat-form-field>
-            <mat-label>{{ 'configure.chargers.name' | translate }}</mat-label>
-            <input matInput required [disabled]="busy()" [placeholder]="'configure.chargers.namePlaceholder' | translate"
-              [ngModel]="link.name" (ngModelChange)="store.update(i, { name: $event })" />
-          </mat-form-field>
-          <mat-form-field>
-            <mat-label>{{ 'configure.chargers.battery' | translate }}</mat-label>
-            <mat-select required [disabled]="busy()" [value]="link.battery_name" (valueChange)="store.update(i, { battery_name: $event })">
-              <mat-option value="">{{ 'configure.chargers.selectBattery' | translate }}</mat-option>
-              @for (name of batteryNames(); track name) {
-                <mat-option [value]="name">{{ name }}</mat-option>
-              }
-              @if (link.battery_name && !batteryNames().includes(link.battery_name)) {
-                <mat-option [value]="link.battery_name">
-                  {{ 'configure.chargers.batteryGone' | translate: { name: link.battery_name } }}
-                </mat-option>
-              }
-            </mat-select>
-          </mat-form-field>
-          <mat-form-field>
-            <mat-label>{{ 'configure.chargers.location' | translate }}</mat-label>
-            <input matInput placeholder="loc-01" [disabled]="busy()"
-              [ngModel]="link.location_id" (ngModelChange)="store.update(i, { location_id: $event })" />
-            <mat-hint>{{ 'configure.chargers.locationHelp' | translate }}</mat-hint>
-          </mat-form-field>
-          <mat-form-field>
-            <mat-label>{{ 'configure.chargers.points' | translate }}</mat-label>
-            <input matInput placeholder="Wallbox3, Wallbox4" [disabled]="busy()"
-              [value]="points(i, link)" (input)="typePoints(i, $any($event.target).value)" (blur)="commitPoints(i, link)" />
-            <mat-hint>{{ 'configure.chargers.pointsHelp' | translate }}</mat-hint>
-          </mat-form-field>
-          <mat-form-field>
-            <mat-label>{{ 'configure.chargers.power' | translate }}</mat-label>
-            <input matInput type="number" min="1" required [disabled]="busy()"
-              [ngModel]="link.power_limit" (ngModelChange)="store.update(i, { power_limit: num($event) })" />
-            <span matTextSuffix>W</span>
-          </mat-form-field>
-          <mat-form-field>
-            <mat-label>{{ 'configure.chargers.soc' | translate }}</mat-label>
-            <input matInput type="number" min="0" max="100" [disabled]="busy()"
-              [ngModel]="link.soc_limit" (ngModelChange)="setSoc(i, $event)" />
-            <span matTextSuffix>%</span>
-            <mat-hint>{{ 'configure.chargers.socHelp' | translate }}</mat-hint>
-          </mat-form-field>
-          <mat-form-field>
-            <mat-label>{{ 'configure.chargers.duration' | translate }}</mat-label>
-            <input matInput type="number" min="0" [disabled]="busy()"
-              [ngModel]="link.max_duration_min" (ngModelChange)="setDuration(i, $event)" />
-            <span matTextSuffix>{{ 'configure.chargers.minutes' | translate }}</span>
-            <mat-hint>{{ 'configure.chargers.durationHelp' | translate }}</mat-hint>
-          </mat-form-field>
-        </div>
+      <div class="form-grid">
+        <mat-form-field>
+          <mat-label>{{ 'configure.chargers.name' | translate }}</mat-label>
+          <input matInput required [disabled]="busy()" [placeholder]="'configure.chargers.namePlaceholder' | translate"
+            [ngModel]="link.name" (ngModelChange)="store.update(i, { name: $event })" />
+        </mat-form-field>
+        <mat-form-field>
+          <mat-label>{{ 'configure.chargers.battery' | translate }}</mat-label>
+          <mat-select required [disabled]="busy()" [value]="link.battery_name" (valueChange)="store.update(i, { battery_name: $event })">
+            <mat-option value="">{{ 'configure.chargers.selectBattery' | translate }}</mat-option>
+            @for (name of batteryNames(); track name) {
+              <mat-option [value]="name">{{ name }}</mat-option>
+            }
+            @if (link.battery_name && !batteryNames().includes(link.battery_name)) {
+              <mat-option [value]="link.battery_name">
+                {{ 'configure.chargers.batteryGone' | translate: { name: link.battery_name } }}
+              </mat-option>
+            }
+          </mat-select>
+        </mat-form-field>
+        <mat-form-field>
+          <mat-label>{{ 'configure.chargers.location' | translate }}</mat-label>
+          <input matInput placeholder="loc-01" [disabled]="busy()"
+            [ngModel]="link.location_id" (ngModelChange)="store.update(i, { location_id: $event })" />
+          <mat-hint>{{ 'configure.chargers.locationHelp' | translate }}</mat-hint>
+        </mat-form-field>
+        <mat-form-field>
+          <mat-label>{{ 'configure.chargers.points' | translate }}</mat-label>
+          <input matInput placeholder="Wallbox3, Wallbox4" [disabled]="busy()"
+            [value]="points(i, link)" (input)="typePoints(i, $any($event.target).value)" (blur)="commitPoints(i, link)" />
+          <mat-hint>{{ 'configure.chargers.pointsHelp' | translate }}</mat-hint>
+        </mat-form-field>
+        <mat-form-field>
+          <mat-label>{{ 'configure.chargers.power' | translate }}</mat-label>
+          <input matInput type="number" min="1" required [disabled]="busy()"
+            [ngModel]="link.power_limit" (ngModelChange)="store.update(i, { power_limit: num($event) })" />
+          <span matTextSuffix>W</span>
+        </mat-form-field>
+        <mat-form-field>
+          <mat-label>{{ 'configure.chargers.soc' | translate }}</mat-label>
+          <input matInput type="number" min="0" max="100" [disabled]="busy()"
+            [ngModel]="link.soc_limit" (ngModelChange)="setSoc(i, $event)" />
+          <span matTextSuffix>%</span>
+          <mat-hint>{{ 'configure.chargers.socHelp' | translate }}</mat-hint>
+        </mat-form-field>
+        <mat-form-field>
+          <mat-label>{{ 'configure.chargers.duration' | translate }}</mat-label>
+          <input matInput type="number" min="0" [disabled]="busy()"
+            [ngModel]="link.max_duration_min" (ngModelChange)="setDuration(i, $event)" />
+          <span matTextSuffix>{{ 'configure.chargers.minutes' | translate }}</span>
+          <mat-hint>{{ 'configure.chargers.durationHelp' | translate }}</mat-hint>
+        </mat-form-field>
       </div>
-    } @empty {
-      <div class="card"><gk-empty icon="ev_station">{{ 'configure.chargers.empty' | translate }}</gk-empty></div>
-    }
-  }
-
-  @if (!readonly() && store.dirty()) {
-    <div class="card actions savebar">
-      <span class="spacer help">{{ 'configure.chargers.separate' | translate }}</span>
-      <button matButton="text" type="button" (click)="discard()" [disabled]="store.saving()">
-        {{ 'common.reset' | translate }}
-      </button>
-      <button matButton="filled" type="button" (click)="store.save()" [disabled]="store.saving()">
-        <gk-icon name="save" />{{ (store.saving() ? 'common.saving' : 'configure.chargers.save') | translate }}
-      </button>
     </div>
+  } @empty {
+    <div class="card"><gk-empty icon="ev_station">{{ 'configure.chargers.empty' | translate }}</gk-empty></div>
   }
+}
+
+@if (!readonly() && store.dirty()) {
+  <div class="card actions savebar">
+    <span class="spacer help">{{ 'configure.chargers.separate' | translate }}</span>
+    <button matButton="text" type="button" (click)="discard()" [disabled]="store.saving()">
+      {{ 'common.reset' | translate }}
+    </button>
+    <button matButton="filled" type="button" (click)="store.save()" [disabled]="store.saving()">
+      <gk-icon name="save" />{{ (store.saving() ? 'common.saving' : 'configure.chargers.save') | translate }}
+    </button>
+  </div>
 }

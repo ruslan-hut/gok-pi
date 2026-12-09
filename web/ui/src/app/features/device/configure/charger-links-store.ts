@@ -41,8 +41,9 @@ export class ChargerLinksStore {
   private readonly agentId = inject(DeviceContext).agentId;
   private readonly all = signal<ChargerLink[]>([]);
 
-  /** Links are operator settings: the server serves them to a session only. */
-  readonly locked = inject(Auth).readonly;
+  private readonly auth = inject(Auth);
+  /** Nothing to load without a session (signing out mid-page). */
+  readonly locked = computed(() => !this.auth.loggedIn());
 
   readonly links = signal<ChargerLink[]>([]);
   readonly sessions = signal<ChargerSession[]>([]);

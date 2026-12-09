@@ -10,8 +10,7 @@
       "dischargeHint": "Se omiten las ventanas de descarga por debajo de este precio",
       "noLimit": "Sin límite",
       "save": "Guardar límites",
-      "saved": "Límites de precio guardados",
-      "loginToView": "Inicie sesión para ver y cambiar los límites."
+      "saved": "Límites de precio guardados"
     }
   }
 }

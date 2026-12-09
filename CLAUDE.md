@@ -42,6 +42,10 @@ in `src/app/kit` and must not import app code; they are meant to move to a libra
 shared with evsys-front. Every page has a URL: `/overview`, `/electricity`,
 `/sessions`, `/settings`, `/devices/<id>/{monitor,config/<section>,service}`. The
 control server serves `index.html` for client routes (`remote/server/static.go`).
+There is no public mode: users sign in with Wattbrews accounts (OAuth through
+evsys-back) as `admin` (everything) or `operator` (sees everything, changes
+nothing), or with the fallback `ui_username`/`ui_password` (admin); see
+`doc/access.md`.
 
 ### Cross-compile agent for Raspberry Pi (ARM64)
 ```bash
@@ -94,7 +98,8 @@ Config file: `config.yml` (YAML format)
 Control server config (`cmd/controlserver`) additionally has `charger_token` /
 `charger_links` / `charger_sessions` for the evsys integration; see
 `doc/evsys-integration.md`. `recommendations[]` configures the daily battery
-recommendation; see `doc/site-recommendation.md`. `service_token` enables the
+recommendation; see `doc/site-recommendation.md`. `oauth` enables sign-in with
+Wattbrews; see `doc/access.md`. `service_token` enables the
 service API for evsys-back; see `doc/service-api.md`.
 
 Environment variables override config values via cleanenv tags.
@@ -111,7 +116,7 @@ Environment variables override config values via cleanenv tags.
 
 8. Connectivity alerts (control server): `agentWatcher` (`remote/server/agent_alerts.go`) raises one email per outage when an agent stays disconnected for 10 minutes, and one recovery notice when it returns. Agents known to the config store are seeded as offline at startup, so a device that is down while the server restarts is still reported. Alerts need `email_reports.enabled` plus recipients subscribed to `alerts`.
    Subscriptions are per address: `email_reports.recipients` is a list of `{address, daily, weekly, monthly, alerts}`. `EmailReportsConfig.UnmarshalJSON` still accepts the original plain-string list — migrated addresses inherit the agent's report toggles and are never auto-subscribed to alerts. Use `RecipientsFor(entity.EmailKind*)` rather than reading `Recipients` directly.
-9. Battery scan: `POST /api/agents/<id>/scan-battery` sends `server.scan.request`; the agent sweeps an address range with `internal/netscan` (port check, then a `driver.Driver.Status()` probe with the battery's own token) and answers `agent.scan.response`. It exists to tell a battery that took a new DHCP lease from one that is off the air — the agent log cannot distinguish them. One sweep at a time, read-only on the battery, logged-in users only; see `doc/battery-scan.md`.
+9. Battery scan: `POST /api/agents/<id>/scan-battery` sends `server.scan.request`; the agent sweeps an address range with `internal/netscan` (port check, then a `driver.Driver.Status()` probe with the battery's own token) and answers `agent.scan.response`. It exists to tell a battery that took a new DHCP lease from one that is off the air — the agent log cannot distinguish them. One sweep at a time, read-only on the battery, admins only; see `doc/battery-scan.md`.
 10. Remote restart: `POST /api/agents/<id>/restart` sends the `restart_agent` command; the agent shuts down as it would on SIGTERM and exits 75 (`restartExitCode`), which brings it back under either `Restart=always` or `Restart=on-failure`. Use it when an agent is reachable but misbehaving — the binary updater (30 min timer) is the path for shipping code.
 
 ## Battery Drivers

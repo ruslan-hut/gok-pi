@@ -1,6 +1,6 @@
 {
   "service": {
-    "loginRequired": "Inicie sesión para usar esta acción.",
+    "loginRequired": "Solo un administrador puede hacer esto.",
     "agent": {
       "title": "Proceso del agente",
       "id": "ID del agente",

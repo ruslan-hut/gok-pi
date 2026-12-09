@@ -311,6 +311,7 @@ function toApiError(err: unknown, fallbackKey: string): ApiError {
       text = String((err.error as { error: unknown }).error);
     }
     if (status === 401) return new ApiError(text, status, 'errors.loginRequired');
+    if (status === 403) return new ApiError('', status, 'errors.forbidden');
     if (status === 0) return new ApiError(text, status, 'errors.network');
     return new ApiError(text, status, text ? undefined : fallbackKey);
   }

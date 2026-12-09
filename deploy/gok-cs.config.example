@@ -10,9 +10,18 @@ config_store: "/var/lib/gok-cs/agent-configs.json"
 session_db: "/var/lib/gok-cs/sessions.db"
 log_file: "/var/log/gok-cs.log"
 
-# UI basic auth (leave empty to disable)
+# UI sign-in; see doc/access.md. Wattbrews accounts through evsys-back give
+# the role (admin or operator). ui_username/ui_password is the fallback
+# sign-in, always admin, for when evsys-back is down. With neither set
+# nobody can open the dashboard: there is no public mode.
 ui_username: ""
 ui_password: ""
+# oauth:
+#   issuer: "https://wattbrews.me/api/v1/oauth"
+#   client_id: "gok-pi"
+#   client_secret: ""          # GOK_OAUTH_CLIENT_SECRET, same value as in evsys-back
+#   redirect_uri: "https://bat.wattbrews.es/api/auth/callback"
+#   # resource: defaults to the origin of redirect_uri
 
 # Brevo email reports (https://brevo.com). When enabled, the control server
 # emails per-agent daily/weekly/monthly battery reports to recipients

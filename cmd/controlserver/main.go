@@ -33,6 +33,7 @@ type CSConfig struct {
 	SessionDB     string               `yaml:"session_db" env-default:"data/sessions.db"`
 	UIUsername    string               `yaml:"ui_username" env:"GOK_UI_USERNAME" env-default:""`
 	UIPassword    string               `yaml:"ui_password" env:"GOK_UI_PASSWORD" env-default:""`
+	OAuth         OAuthConfig          `yaml:"oauth"`
 	LogFile       string               `yaml:"log_file" env:"GOK_CS_LOG_FILE" env-default:""`
 	EmailProvider email.ProviderConfig `yaml:"email_provider"`
 	EmailState    string               `yaml:"email_state" env-default:"data/email-reports-state.json"`
@@ -49,6 +50,18 @@ type CSConfig struct {
 
 	// Daily battery recommendations (advice only); see doc/site-recommendation.md.
 	Recommendations []recommend.Config `yaml:"recommendations"`
+}
+
+// OAuthConfig is sign-in with Wattbrews accounts through the evsys-back
+// authorization server. All of issuer, client_id, client_secret and
+// redirect_uri are needed to enable it; see doc/access.md.
+type OAuthConfig struct {
+	Issuer       string `yaml:"issuer" env:"GOK_OAUTH_ISSUER" env-default:""`
+	ClientID     string `yaml:"client_id" env:"GOK_OAUTH_CLIENT_ID" env-default:""`
+	ClientSecret string `yaml:"client_secret" env:"GOK_OAUTH_CLIENT_SECRET" env-default:""`
+	RedirectURI  string `yaml:"redirect_uri" env:"GOK_OAUTH_REDIRECT_URI" env-default:""`
+	// Resource defaults to the origin of RedirectURI.
+	Resource string `yaml:"resource" env:"GOK_OAUTH_RESOURCE" env-default:""`
 }
 
 func main() {
@@ -92,6 +105,13 @@ func main() {
 		SessionDB:     strings.TrimSpace(cfg.SessionDB),
 		UIUsername:    strings.TrimSpace(cfg.UIUsername),
 		UIPassword:    strings.TrimSpace(cfg.UIPassword),
+		OAuth: server.OAuthConfig{
+			Issuer:       strings.TrimSpace(cfg.OAuth.Issuer),
+			ClientID:     strings.TrimSpace(cfg.OAuth.ClientID),
+			ClientSecret: strings.TrimSpace(cfg.OAuth.ClientSecret),
+			RedirectURI:  strings.TrimSpace(cfg.OAuth.RedirectURI),
+			Resource:     strings.TrimSpace(cfg.OAuth.Resource),
+		},
 		EmailProvider: cfg.EmailProvider,
 		EmailState:    strings.TrimSpace(cfg.EmailState),
 

@@ -10,8 +10,7 @@
       "dischargeHint": "Discharge windows below this price are skipped",
       "noLimit": "No limit",
       "save": "Save limits",
-      "saved": "Price limits saved",
-      "loginToView": "Sign in to see and change the limits."
+      "saved": "Price limits saved"
     }
   }
 }

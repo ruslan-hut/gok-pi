@@ -24,14 +24,18 @@
           <gk-icon [name]="theme.mode() === 'dark' ? 'light_mode' : 'dark_mode'" />
         </button>
       </div>
-      @if (auth.loggedIn()) {
-        <button matButton="text" type="button" class="auth" (click)="logout()">
-          <gk-icon name="logout" />{{ 'shell.logout' | translate }}
-        </button>
-      } @else {
-        <a matButton="text" class="auth" routerLink="/login">
-          <gk-icon name="login" />{{ 'shell.login' | translate }}
-        </a>
+      @if (auth.user(); as u) {
+        <div class="user">
+          <gk-icon name="person" [size]="20" />
+          <div class="who">
+            <span class="name">{{ u.name || u.username }}</span>
+            <span class="role">{{ 'shell.role.' + u.role | translate }}@if (u.source === 'local') { · {{ 'shell.fallback' | translate }} }</span>
+          </div>
+          <button matIconButton type="button" (click)="logout()" [matTooltip]="'shell.logout' | translate"
+            [attr.aria-label]="'shell.logout' | translate">
+            <gk-icon name="logout" />
+          </button>
+        </div>
       }
     </div>
 
@@ -50,9 +54,8 @@
     }
     @if (auth.readonly()) {
       <div class="notice banner readonly">
-        <gk-icon name="info" [size]="18" />
+        <gk-icon name="visibility" [size]="18" />
         <span class="spacer">{{ 'shell.readonly' | translate }}</span>
-        <a routerLink="/login">{{ 'shell.login' | translate }}</a>
       </div>
     }
     <router-outlet />

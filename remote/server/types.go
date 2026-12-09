@@ -31,8 +31,9 @@ type Config struct {
 	VersionFile   string               // Name of the VERSION manifest file (default: "VERSION")
 	ConfigStore   string               // Path to agent-configs.json persistence file
 	SessionDB     string               // Path to SQLite session database
-	UIUsername    string               // Optional: username for UI login (empty = no auth)
-	UIPassword    string               // Optional: password for UI login
+	UIUsername    string               // Fallback sign-in, role admin (empty with no OAuth = no auth)
+	UIPassword    string               // Fallback sign-in password
+	OAuth         OAuthConfig          // Sign-in with Wattbrews (evsys-back); see doc/access.md
 	EmailProvider email.ProviderConfig // Brevo email provider settings
 	EmailState    string               // Path to email-reports-state.json
 
