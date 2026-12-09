@@ -84,6 +84,16 @@ func Open(path string, log *slog.Logger) (*Store, error) {
 		return nil, fmt.Errorf("migrate site recommendations: %w", err)
 	}
 
+	if err := migrateDaily(db); err != nil {
+		db.Close()
+		return nil, fmt.Errorf("migrate daily_totals: %w", err)
+	}
+
+	if err := migrateEvents(db); err != nil {
+		db.Close()
+		return nil, fmt.Errorf("migrate site_events: %w", err)
+	}
+
 	return &Store{db: db, log: log.With(slog.String("component", "session-db"))}, nil
 }
 

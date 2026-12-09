@@ -97,6 +97,10 @@ type Server struct {
 	// from the telemetry stall check: that one watches a live connection, this one
 	// watches for the connection never returning.
 	agentWatch *agentWatcher
+
+	// events stores the faults the server observes (agent offline, telemetry
+	// stalled, battery unreachable) for the service API.
+	events *siteEventLog
 }
 
 func New(cfg Config, log *slog.Logger) *Server {
@@ -163,6 +167,7 @@ func New(cfg Config, log *slog.Logger) *Server {
 	}
 
 	srv.agentWatch = newAgentWatcher(store.agentIDs(), time.Now())
+	srv.events = newSiteEventLog(srv)
 
 	if rec, err := recommend.New(log, cfg.Recommendations, sessDB, prices.Client(), pvforecast.NewClient(log)); err != nil {
 		log.Error("recommendations misconfigured; disabled", slog.Any("error", err))
@@ -176,6 +181,13 @@ func New(cfg Config, log *slog.Logger) *Server {
 		log.Info("telemetry history recorder started")
 	} else {
 		log.Warn("telemetry history disabled: no database available")
+	}
+
+	if svc := strings.TrimSpace(cfg.ServiceToken); svc != "" && svc == strings.TrimSpace(cfg.ChargerWebhookToken) {
+		log.Error("service API disabled: service_token equals charger_token; the webhook token must not open it")
+		srv.cfg.ServiceToken = ""
+	} else if svc != "" {
+		log.Info("service API enabled", slog.String("prefix", svcPrefix))
 	}
 
 	if strings.TrimSpace(cfg.ChargerWebhookToken) == "" {
@@ -257,6 +269,7 @@ func (s *Server) ListenAndServe(addr string) error {
 	go s.runSessionCleanup(ctx)
 	go s.runChargerSweeper(ctx)
 	go s.runTelemetryRecorder(ctx)
+	go s.runDailyTotals(ctx)
 	if s.recommend != nil {
 		go s.recommend.Run(ctx)
 	}
@@ -277,7 +290,9 @@ func (s *Server) ListenAndServe(addr string) error {
 	mux.HandleFunc("/api/agents/", s.requireAuthForWrites(s.handleAgentRoutes))
 	mux.HandleFunc("/api/prices", s.handlePrices)
 	mux.HandleFunc("/api/prices/export", s.handlePricesExport)
-	mux.HandleFunc("/api/price-limits", s.requireAuthForWrites(s.handlePriceLimits))
+	// Price limits and charger links are operator settings: logged-in users only,
+	// reads included. /api/prices carries the limits only for a session too.
+	mux.HandleFunc("/api/price-limits", s.requireAuth(s.handlePriceLimits))
 	mux.HandleFunc("/api/sessions", s.handleSessions)
 	// History is read-only telemetry, same visibility as live telemetry and prices.
 	mux.HandleFunc("/api/history", s.handleHistory)
@@ -290,12 +305,14 @@ func (s *Server) ListenAndServe(addr string) error {
 	mux.HandleFunc("/api/webhooks/evsys", s.handleEVSysWebhook)
 	// Site power for the evsys load balancer: read-only, same token as the webhook.
 	mux.HandleFunc("/api/site-power", s.handleSitePower)
-	mux.HandleFunc("/api/charger-links", s.requireAuthForWrites(s.handleChargerLinks))
+	mux.HandleFunc("/api/charger-links", s.requireAuth(s.handleChargerLinks))
 	mux.HandleFunc("/api/charger-sessions", s.handleChargerSessions)
 	// Battery recommendations carry the site's costs: logged-in users only.
 	mux.HandleFunc("/api/recommendation", s.requireAuth(s.handleRecommendation))
 	mux.HandleFunc("/api/recommendation/evaluations", s.requireAuth(s.handleRecommendationEvaluations))
 	mux.HandleFunc("/api/recommendation/sites", s.requireAuth(s.handleRecommendationSites))
+	// Read-only service API for evsys-back, with its own token.
+	s.registerServiceAPI(mux)
 
 	if s.cfg.UIStaticDir != "" {
 		// The UI is built with base href "/", which is where nginx serves it in
@@ -621,6 +638,9 @@ func (s *Server) registerAgent(ac *agentConnection) {
 		_ = old.conn.Close()
 	}
 
+	s.events.close(ac.id, "", eventAgentOffline, true, time.Now())
+	s.events.close(ac.id, "", eventTelemetryStalled, true, time.Now())
+
 	if recovered, since := s.agentWatch.connected(ac.id, time.Now()); recovered {
 		now := time.Now()
 		s.log.With(
@@ -661,6 +681,7 @@ func (s *Server) unregisterAgent(ac *agentConnection) {
 
 	s.log.With(slog.String("agent", ac.id)).Info("agent disconnected")
 	s.agentWatch.disconnected(ac.id, time.Now())
+	s.events.agentGone(ac.id, time.Now())
 	s.telemetry.Forget(ac.id)
 	s.broadcastAgentRemoved(ac.id)
 }
@@ -690,6 +711,7 @@ func (s *Server) sendCommand(agentID string, req CommandRequest) error {
 
 func (s *Server) onTelemetry(agentID string, snapshot TelemetrySnapshot) {
 	s.sitePower.Observe(agentID, snapshot, time.Now())
+	s.events.observeFrame(agentID, snapshot, time.Now())
 	if isFreshReading(snapshot) {
 		if s.sessions != nil {
 			s.sessions.OnTelemetry(agentID, snapshot)
@@ -721,6 +743,7 @@ func (s *Server) runTelemetryRecorder(ctx context.Context) {
 			s.telemetry.Flush(now)
 			s.checkTelemetryStalls(now)
 			s.checkAgentOutages(now)
+			s.events.reconcile(s.connectedAgents(), now)
 		}
 	}
 }
@@ -730,19 +753,13 @@ func (s *Server) runTelemetryRecorder(ctx context.Context) {
 // disconnect is already reported on its own, and reporting it twice would bury the
 // case this exists for — a live connection whose telemetry silently stopped.
 func (s *Server) checkTelemetryStalls(now time.Time) {
-	s.agentsMu.RLock()
-	agents := make([]*agentConnection, 0, len(s.agents))
-	for _, agent := range s.agents {
-		agents = append(agents, agent)
-	}
-	s.agentsMu.RUnlock()
-
-	for _, agent := range agents {
+	for _, agent := range s.connectedAgents() {
 		stalled, changed, since := agent.evaluateTelemetryStall(now, telemetryStallAfter)
 		if !changed {
 			continue
 		}
 		if stalled {
+			s.events.open(agent.id, "", eventTelemetryStalled, "", since)
 			agent.log().With(
 				slog.Time("last_telemetry_at", since),
 				slog.Duration("quiet_for", now.Sub(since).Truncate(time.Second)),
@@ -750,6 +767,16 @@ func (s *Server) checkTelemetryStalls(now time.Time) {
 		}
 		s.broadcastAgentSnapshot(agent.summary())
 	}
+}
+
+func (s *Server) connectedAgents() []*agentConnection {
+	s.agentsMu.RLock()
+	defer s.agentsMu.RUnlock()
+	agents := make([]*agentConnection, 0, len(s.agents))
+	for _, agent := range s.agents {
+		agents = append(agents, agent)
+	}
+	return agents
 }
 
 func (s *Server) onAgentSummary(agentID string) {
@@ -1123,13 +1150,15 @@ func (s *Server) handlePrices(w http.ResponseWriter, r *http.Request) {
 
 	state := s.prices.GetState()
 
-	// Wrap the state with price limits for the UI
+	// Prices are public; the limits are an operator setting and are added only
+	// for a logged-in session.
 	resp := struct {
 		pricefetcher.State
-		PriceLimits PriceLimits `json:"price_limits"`
-	}{
-		State:       state,
-		PriceLimits: s.priceLimits.Get(),
+		PriceLimits *PriceLimits `json:"price_limits,omitempty"`
+	}{State: state}
+	if s.auth.validateToken(r.Header.Get(headerAuthToken)) {
+		limits := s.priceLimits.Get()
+		resp.PriceLimits = &limits
 	}
 
 	w.Header().Set("Content-Type", "application/json")

@@ -299,7 +299,8 @@ export interface PricesState {
   last_updated: string;
   last_error?: string;
   next_update: string;
-  price_limits: PriceLimits;
+  /** Present only for a signed-in session: the limits are an operator setting. */
+  price_limits?: PriceLimits;
 }
 
 // Dashboard UI types

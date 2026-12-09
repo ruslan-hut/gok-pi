@@ -1,5 +1,6 @@
 import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 import { Api, ApiError } from '../../../core/api';
+import { Auth } from '../../../core/auth';
 import { Notify } from '../../../core/notify';
 import { RowKeys } from './config-model';
 import { ChargerLink, ChargerSession } from '../../../core/types';
@@ -40,6 +41,9 @@ export class ChargerLinksStore {
   private readonly agentId = inject(DeviceContext).agentId;
   private readonly all = signal<ChargerLink[]>([]);
 
+  /** Links are operator settings: the server serves them to a session only. */
+  readonly locked = inject(Auth).readonly;
+
   readonly links = signal<ChargerLink[]>([]);
   readonly sessions = signal<ChargerSession[]>([]);
   readonly loaded = signal(false);
@@ -56,8 +60,10 @@ export class ChargerLinksStore {
   constructor() {
     effect(() => {
       const id = this.agentId();
+      const locked = this.locked();
       untracked(() => {
-        if (id) this.load();
+        if (locked) this.clear();
+        else if (id) this.load();
       });
     });
   }
@@ -71,9 +77,22 @@ export class ChargerLinksStore {
     return this.keys.at(index, this.links().length);
   }
 
+  /** clear drops what a signed-out visitor must not see. */
+  private clear(): void {
+    ++this.seq;
+    this.all.set([]);
+    this.links.set([]);
+    this.sessions.set([]);
+    this.keys.reset();
+    this.dirty.set(false);
+    this.error.set(null);
+    this.loaded.set(false);
+    this.loading.set(false);
+  }
+
   async load(): Promise<void> {
     const id = this.agentId();
-    if (!id) return;
+    if (!id || this.locked()) return;
     const req = ++this.seq;
     this.loading.set(true);
     try {
@@ -91,7 +110,7 @@ export class ChargerLinksStore {
       this.loaded.set(true);
     } catch (err) {
       if (req !== this.seq) return;
-      // Reads are public; a 401 here is an expired session the auth layer already handles.
+      // A 401 here is an expired session: the auth layer signs out and the effect clears.
       this.error.set(err instanceof ApiError && err.status === 401 ? null : this.notify.errorText(err));
     } finally {
       if (req === this.seq) this.loading.set(false);

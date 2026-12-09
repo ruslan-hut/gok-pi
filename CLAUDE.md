@@ -74,6 +74,7 @@ Key packages:
 - `remote/server/email` - Brevo-backed daily/weekly/monthly email reports built from session DB + price fetcher
 - `remote/server/chargers.go` + `charger_links.go` - evsys EV charger integration: webhook receiver, charger↔battery links, active session tracking
 - `remote/server/site_power.go` - `GET /api/site-power` for the evsys load balancer: latest frame per battery and grid import over the current 15-minute UTC window, webhook token, in memory
+- `remote/server/service_api.go` + `site_energy.go` + `daily_totals.go` + `site_events.go` - Read-only service API for evsys-back under `/api/svc/v1/` (own `service_token`, webhook token refused): sites, now, series, energy, sessions, alarms; `daily_totals` table kept for good (minutes are 90 days); alarms are server-observed events only; see `doc/service-api.md`
 - `remote/server/recommend` - Daily battery recommendation per agent+battery (advice only, no writes): REE spot, Open-Meteo PV, load forecast from telemetry history, SoC plan from `electricity/planner`, next-day evaluation; see `doc/site-recommendation.md`
 - `electricity/planner`, `electricity/tariff`, `electricity/pvforecast` - Pure hourly battery model and dynamic program, 3.0TD periods and indexed price, Open-Meteo client
 - `metrics/observers` - Prometheus gauges and telemetry snapshots
@@ -93,7 +94,8 @@ Config file: `config.yml` (YAML format)
 Control server config (`cmd/controlserver`) additionally has `charger_token` /
 `charger_links` / `charger_sessions` for the evsys integration; see
 `doc/evsys-integration.md`. `recommendations[]` configures the daily battery
-recommendation; see `doc/site-recommendation.md`.
+recommendation; see `doc/site-recommendation.md`. `service_token` enables the
+service API for evsys-back; see `doc/service-api.md`.
 
 Environment variables override config values via cleanenv tags.
 

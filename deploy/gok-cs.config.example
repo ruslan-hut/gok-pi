@@ -35,6 +35,13 @@ charger_token: ""
 charger_links: "/var/lib/gok-cs/charger-links.json"
 charger_sessions: "/var/lib/gok-cs/charger-sessions.json"
 
+# Read-only service API for evsys-back (/api/svc/v1/): sites, live frame,
+# series, energy, sessions, alarms. evsys-back sends "Authorization: Token <this>".
+# Empty disables the API (404). Must differ from charger_token: the webhook token
+# is not accepted. Provisioned in CI from the GitHub secret GOK_SERVICE_TOKEN.
+# See doc/service-api.md.
+service_token: ""
+
 # Daily battery recommendation (advice only: nothing is written to any
 # battery or logger). One entry per agent and battery; disabled by default.
 # Tomorrow's advice is computed from compute_hour (site time) once REE has

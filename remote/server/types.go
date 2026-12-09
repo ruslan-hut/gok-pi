@@ -42,6 +42,11 @@ type Config struct {
 	ChargerLinks        string // Path to charger-links.json
 	ChargerSessions     string // Path to charger-sessions.json
 
+	// ServiceToken authorizes the read-only service API (/api/svc/v1/, P-188)
+	// used by evsys-back. Empty disables that API. It must differ from
+	// ChargerWebhookToken.
+	ServiceToken string
+
 	// Daily battery recommendations per agent and battery (P-179); advice
 	// only, nothing is written to a battery. See doc/site-recommendation.md.
 	Recommendations []recommend.Config

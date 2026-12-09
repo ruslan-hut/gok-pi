@@ -88,12 +88,14 @@ jobs:
           GOK_BREVO_SENDER_EMAIL: ${{ secrets.GOK_BREVO_SENDER_EMAIL }}
           GOK_CHARGER_TOKEN: ${{ secrets.GOK_CHARGER_TOKEN }}
           GOK_RECOMMENDATIONS: ${{ secrets.GOK_RECOMMENDATIONS }}
+          GOK_SERVICE_TOKEN: ${{ secrets.GOK_SERVICE_TOKEN }}
         run: |
           set -euo pipefail
           : "${CONTROL_ADDR:=:8080}"
           : "${GOK_BREVO_ENABLED:=false}"
           : "${GOK_BREVO_SENDER_NAME:=GOK-Pi}"
           : "${GOK_CHARGER_TOKEN:=}"
+          : "${GOK_SERVICE_TOKEN:=}"
 
           # yq-style YAML scalar quoter: escape backslash and double quote, wrap in "..."
           quote() {
@@ -128,6 +130,10 @@ jobs:
             echo "charger_token: $(quote "${GOK_CHARGER_TOKEN}")"
             echo 'charger_links: "/var/lib/gok-cs/charger-links.json"'
             echo 'charger_sessions: "/var/lib/gok-cs/charger-sessions.json"'
+            echo ""
+            echo "# Read-only service API for evsys-back (/api/svc/v1/). Empty"
+            echo "# disables it. Must differ from charger_token."
+            echo "service_token: $(quote "${GOK_SERVICE_TOKEN}")"
             # Daily battery recommendations: the whole top-level
             # 'recommendations:' block, site values kept out of the repo.
             if [ -n "${GOK_RECOMMENDATIONS:-}" ]; then

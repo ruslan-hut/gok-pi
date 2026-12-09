@@ -76,7 +76,8 @@ function niceStep(range: number, targetTicks: number): number {
 })
 export class DayRail {
   readonly data = input.required<DayData>();
-  readonly limits = input.required<PriceLimits>();
+  /** Absent for a signed-out visitor: then the rail draws no limit lines. */
+  readonly limits = input<PriceLimits | undefined>(undefined);
   readonly sessions = input<readonly SessionRecord[]>([]);
   /** Only today gets a "now" marker; tomorrow has no position in time yet. */
   readonly isToday = input(false);
@@ -139,6 +140,7 @@ export class DayRail {
   /** The two configured limits are the only reference lines: the ones a person can act on. */
   protected readonly limitLines = computed(() => {
     const l = this.limits();
+    if (!l) return [];
     const t = (k: string, v: number) => this.language.t(k, { value: fmtNumber(this.locale(), v, 1) });
     const out: { kind: Kind; y: number; label: string }[] = [];
     if (l.charge_limit_eur_mwh > 0) {

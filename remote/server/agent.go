@@ -295,6 +295,7 @@ func (a *agentConnection) updateTelemetry(msg AgentTelemetry) {
 
 	if resumed {
 		a.log().Info("agent telemetry resumed")
+		a.s.events.close(a.id, "", eventTelemetryStalled, true, now)
 	}
 	// Broadcast only the per-battery delta. We deliberately do NOT also broadcast a
 	// full agent summary here: the summary would re-serialize and fan out the entire

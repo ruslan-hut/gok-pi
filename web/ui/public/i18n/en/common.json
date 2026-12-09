@@ -76,6 +76,7 @@
     "saveConfig": "Failed to save configuration",
     "loadLogs": "Failed to load logs",
     "loadPrices": "Failed to load prices",
+    "loadPriceLimits": "Failed to load price limits",
     "savePriceLimits": "Failed to save price limits",
     "loadSessions": "Failed to load sessions",
     "loadHistory": "Failed to load history",

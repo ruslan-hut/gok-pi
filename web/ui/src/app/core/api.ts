@@ -127,6 +127,10 @@ export class Api {
     return this.call(this.http.get<PricesState>('/api/prices'), 'errors.loadPrices');
   }
 
+  fetchPriceLimits(): Promise<PriceLimits> {
+    return this.call(this.http.get<PriceLimits>('/api/price-limits'), 'errors.loadPriceLimits');
+  }
+
   savePriceLimits(limits: PriceLimits): Promise<PriceLimits> {
     return this.call(
       this.http.put<PriceLimits>('/api/price-limits', limits),

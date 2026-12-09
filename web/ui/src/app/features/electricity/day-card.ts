@@ -31,7 +31,7 @@ function pad(n: number): string {
 export class DayCard {
   readonly label = input.required<string>();
   readonly data = input.required<DayData>();
-  readonly limits = input.required<PriceLimits>();
+  readonly limits = input<PriceLimits | undefined>(undefined);
   readonly sessions = input<readonly SessionRecord[]>([]);
   readonly isToday = input(false);
 

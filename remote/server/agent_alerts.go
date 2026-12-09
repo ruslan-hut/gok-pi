@@ -120,6 +120,7 @@ func (s *Server) checkAgentOutages(now time.Time) {
 			slog.Time("last_connected_at", notice.since),
 			slog.Duration("offline_for", now.Sub(notice.since).Truncate(time.Second)),
 		).Error("agent has not reconnected")
+		s.events.open(notice.agentID, "", eventAgentOffline, "", notice.since)
 		s.sendConnectivityAlert(email.AlertOffline, notice.agentID, notice.since, now)
 	}
 }

@@ -11,7 +11,7 @@
       "noLimit": "No limit",
       "save": "Save limits",
       "saved": "Price limits saved",
-      "loginToEdit": "Sign in to change the limits."
+      "loginToView": "Sign in to see and change the limits."
     }
   }
 }

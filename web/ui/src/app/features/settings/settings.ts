@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -9,7 +9,7 @@ import { Api } from '../../core/api';
 import { Auth } from '../../core/auth';
 import { Notify } from '../../core/notify';
 import { PriceLimits } from '../../core/types';
-import { Icon, NumPipe, PageHeader } from '../../kit';
+import { Icon, PageHeader } from '../../kit';
 
 function field(v: number): string {
   return v > 0 ? String(v) : '';
@@ -35,7 +35,6 @@ function parse(v: string): number {
     MatInputModule,
     PageHeader,
     Icon,
-    NumPipe,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './settings.html',
@@ -64,17 +63,27 @@ export class SettingsPage {
   });
 
   constructor() {
-    this.load();
+    // The limits are served to a session only: load them on sign-in, drop them on sign-out.
+    effect(() => {
+      const signedIn = this.auth.loggedIn();
+      untracked(() => {
+        if (signedIn) {
+          this.load();
+        } else {
+          this.limits.set(null);
+          this.error.set(null);
+        }
+      });
+    });
   }
 
   protected async load(): Promise<void> {
     this.loading.set(true);
     try {
-      const state = await this.api.fetchPrices();
-      this.apply(state.price_limits);
+      this.apply(await this.api.fetchPriceLimits());
       this.error.set(null);
     } catch (err) {
-      this.error.set(this.notify.errorText(err));
+      if (this.auth.loggedIn()) this.error.set(this.notify.errorText(err));
     } finally {
       this.loading.set(false);
     }

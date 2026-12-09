@@ -11,7 +11,7 @@
       "noLimit": "Sin límite",
       "save": "Guardar límites",
       "saved": "Límites de precio guardados",
-      "loginToEdit": "Inicie sesión para cambiar los límites."
+      "loginToView": "Inicie sesión para ver y cambiar los límites."
     }
   }
 }

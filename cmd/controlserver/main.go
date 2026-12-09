@@ -43,6 +43,10 @@ type CSConfig struct {
 	ChargerLinks    string `yaml:"charger_links" env-default:"data/charger-links.json"`
 	ChargerSessions string `yaml:"charger_sessions" env-default:"data/charger-sessions.json"`
 
+	// ServiceToken authorizes the read-only service API for evsys-back
+	// (/api/svc/v1/); empty disables it. See doc/service-api.md.
+	ServiceToken string `yaml:"service_token" env:"GOK_SERVICE_TOKEN" env-default:""`
+
 	// Daily battery recommendations (advice only); see doc/site-recommendation.md.
 	Recommendations []recommend.Config `yaml:"recommendations"`
 }
@@ -94,6 +98,8 @@ func main() {
 		ChargerWebhookToken: strings.TrimSpace(cfg.ChargerToken),
 		ChargerLinks:        strings.TrimSpace(cfg.ChargerLinks),
 		ChargerSessions:     strings.TrimSpace(cfg.ChargerSessions),
+
+		ServiceToken: strings.TrimSpace(cfg.ServiceToken),
 
 		Recommendations: cfg.Recommendations,
 	}, logger)

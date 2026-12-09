@@ -376,3 +376,19 @@ func roundTo(v float64, decimals int) float64 {
 	p := math.Pow(10, float64(decimals))
 	return math.Round(v*p) / p
 }
+
+// Batteries returns the batteries of an agent that have sent a frame.
+func (t *sitePowerTracker) Batteries(agentID string) []string {
+	if t == nil {
+		return nil
+	}
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	var out []string
+	for key := range t.streams {
+		if key.agentID == agentID {
+			out = append(out, key.battery)
+		}
+	}
+	return out
+}

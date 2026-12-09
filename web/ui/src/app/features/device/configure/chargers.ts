@@ -6,6 +6,7 @@ import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { MatTooltip } from '@angular/material/tooltip';
+import { Router, RouterLink } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
 import { ChargerLink, ChargerSession } from '../../../core/types';
 import { Badge, Empty, Icon, Time } from '../../../kit';
@@ -27,6 +28,7 @@ import { num } from './config-model';
     MatSelectModule,
     MatSlideToggleModule,
     MatTooltip,
+    RouterLink,
     TranslatePipe,
     Icon,
     Badge,
@@ -42,6 +44,7 @@ export class Chargers {
   readonly readonly = input(false);
 
   protected readonly store = inject(ChargerLinksStore);
+  protected readonly returnUrl = inject(Router).url;
   /** Charge point IDs as typed; parsed on blur so separators are not swallowed. */
   protected readonly pointsDraft = signal<Record<number, string>>({});
 

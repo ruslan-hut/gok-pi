@@ -104,7 +104,8 @@
       "separate": "Los vínculos de cargadores se guardan aparte de la configuración del dispositivo.",
       "save": "Guardar vínculos",
       "saved": "Vínculos de cargadores guardados",
-      "minutes": "min"
+      "minutes": "min",
+      "loginToView": "Inicie sesión para ver los vínculos de cargadores."
     },
     "email": {
       "intro": "Informes diarios, semanales y mensuales, y avisos de desconexión, de este dispositivo.",

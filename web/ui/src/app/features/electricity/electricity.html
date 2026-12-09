@@ -21,31 +21,33 @@
   }
 
   @if (state(); as s) {
-    <div class="limits card">
-      <span class="section-label">{{ 'electricity.limits.title' | translate }}</span>
-      <span>
-        {{ 'electricity.limits.charge' | translate }}
-        <strong class="num">
-          @if (s.price_limits.charge_limit_eur_mwh > 0) {
-            ≤ {{ s.price_limits.charge_limit_eur_mwh | num: 1 }} €/MWh
-          } @else {
-            {{ 'electricity.limits.none' | translate }}
-          }
-        </strong>
-      </span>
-      <span>
-        {{ 'electricity.limits.discharge' | translate }}
-        <strong class="num">
-          @if (s.price_limits.discharge_limit_eur_mwh > 0) {
-            ≥ {{ s.price_limits.discharge_limit_eur_mwh | num: 1 }} €/MWh
-          } @else {
-            {{ 'electricity.limits.none' | translate }}
-          }
-        </strong>
-      </span>
-      <span class="spacer"></span>
-      <a routerLink="/settings">{{ 'electricity.limits.edit' | translate }}</a>
-    </div>
+    @if (s.price_limits; as pl) {
+      <div class="limits card">
+        <span class="section-label">{{ 'electricity.limits.title' | translate }}</span>
+        <span>
+          {{ 'electricity.limits.charge' | translate }}
+          <strong class="num">
+            @if (pl.charge_limit_eur_mwh > 0) {
+              ≤ {{ pl.charge_limit_eur_mwh | num: 1 }} €/MWh
+            } @else {
+              {{ 'electricity.limits.none' | translate }}
+            }
+          </strong>
+        </span>
+        <span>
+          {{ 'electricity.limits.discharge' | translate }}
+          <strong class="num">
+            @if (pl.discharge_limit_eur_mwh > 0) {
+              ≥ {{ pl.discharge_limit_eur_mwh | num: 1 }} €/MWh
+            } @else {
+              {{ 'electricity.limits.none' | translate }}
+            }
+          </strong>
+        </span>
+        <span class="spacer"></span>
+        <a routerLink="/settings">{{ 'electricity.limits.edit' | translate }}</a>
+      </div>
+    }
 
     @if (s.today; as d) {
       <gk-day-card
