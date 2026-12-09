@@ -27,7 +27,8 @@
 
 <div class="readings">
   @for (r of readings(); track r.label) {
-    <gk-metric [label]="r.label" [value]="r.value" [hint]="r.hint" [qualifier]="r.qualifier" />
+    <gk-metric [label]="r.label" [value]="r.value" [hint]="r.hint" [qualifier]="r.qualifier"
+      [flow]="r.flow" [flowLabel]="r.flowLabel" />
   }
 </div>
 

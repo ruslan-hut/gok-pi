@@ -109,3 +109,5 @@ visibility
 visibility_off
 warning
 wifi
+arrow_drop_up-fill
+arrow_drop_down-fill

@@ -4,7 +4,7 @@ import { Language } from '../../../core/language';
 import { TelemetrySnapshot } from '../../../core/types';
 import { Badge, GK_LOCALE, NO_VALUE, fmtKw, fmtKwh, fmtPct } from '../../../kit';
 import { Metric } from './metric';
-import { isLive, pacDirection } from './telemetry';
+import { isLive, pacDirection, pacFlow } from './telemetry';
 
 /** Summary is the device's metric strip: all its batteries added together. */
 @Component({
@@ -15,7 +15,8 @@ import { isLive, pacDirection } from './telemetry';
     <gk-metric [label]="'monitor.summary.remaining' | translate" [value]="remaining()"
       [hint]="'monitor.summary.remainingHint' | translate" />
     <gk-metric [label]="'monitor.summary.avgSoc' | translate" [value]="avgSoc()" />
-    <gk-metric [label]="'monitor.summary.netFlow' | translate" [value]="netFlow()" [qualifier]="netQualifier()"
+    <gk-metric [label]="'monitor.summary.netFlow' | translate" [value]="netFlow()" [flow]="netFlowDir()?.flow"
+      [flowLabel]="netFlowDir()?.label"
       [hint]="'monitor.summary.netFlowHint' | translate" />
     <div class="kv">
       <span class="k">{{ 'monitor.summary.status' | translate }}</span>
@@ -77,9 +78,10 @@ export class Summary {
     this.live().length ? fmtKw(this.locale(), Math.abs(this.pac())) : NO_VALUE,
   );
 
-  protected readonly netQualifier = computed(() => {
+  protected readonly netFlowDir = computed(() => {
     const dir = this.live().length ? pacDirection(this.pac()) : undefined;
-    return dir ? this.language.t(`monitor.flow.${dir}`) : undefined;
+    const flow = pacFlow(this.pac());
+    return dir && flow ? { flow, label: this.language.t(`monitor.flow.${dir}`) } : undefined;
   });
 
   protected readonly counts = computed(() => {

@@ -10,7 +10,7 @@ import { BatteryConfig, TelemetrySnapshot } from '../../../core/types';
 import { Badge, BadgeStatus, GK_LOCALE, Icon, NO_VALUE, fmtKw, fmtKwh, fmtPct } from '../../../kit';
 import { DeviceContext } from '../device-context';
 import { Metric } from './metric';
-import { gridDirection, isLive, operatingMode, pacDirection } from './telemetry';
+import { Flow, gridDirection, isLive, operatingMode, pacDirection, pacFlow } from './telemetry';
 
 interface Chip {
   status: BadgeStatus;
@@ -101,8 +101,9 @@ export class BatteryCard {
     const l = this.locale();
     const live = this.live();
     const t = (k: string) => this.language.t(k);
-    const dir = (d: string | undefined) => (live && d ? t(`monitor.flow.${d}`) : undefined);
-    const rows: { label: string; value: string; hint: string; qualifier?: string }[] = [
+    const flow = (f: Flow | undefined, word: string | undefined) =>
+      live && f && word ? { flow: f, flowLabel: t(`monitor.flow.${word}`) } : {};
+    const rows: { label: string; value: string; hint: string; qualifier?: string; flow?: Flow; flowLabel?: string }[] = [
       { label: 'RSoC', value: fmtPct(l, s.rsoc, 1), hint: t('monitor.battery.rsocHint'), qualifier: this.lastKnown() },
       { label: 'USoC', value: fmtPct(l, s.usoc, 1), hint: t('monitor.battery.usocHint'), qualifier: this.lastKnown() },
       {
@@ -120,7 +121,7 @@ export class BatteryCard {
         label: t('monitor.battery.ac'),
         value: live ? fmtKw(l, Math.abs(s.pac_total_w)) : NO_VALUE,
         hint: t('monitor.battery.acHint'),
-        qualifier: dir(pacDirection(s.pac_total_w)),
+        ...flow(pacFlow(s.pac_total_w), pacDirection(s.pac_total_w)),
       },
     ];
     if (s.production_w !== undefined) {
@@ -135,7 +136,7 @@ export class BatteryCard {
         label: t('monitor.battery.grid'),
         value: live ? fmtKw(l, Math.abs(s.grid_feed_in_w)) : NO_VALUE,
         hint: t('monitor.battery.gridHint'),
-        qualifier: dir(gridDirection(s.grid_feed_in_w)),
+        ...flow(gridDirection(s.grid_feed_in_w), gridDirection(s.grid_feed_in_w)),
       });
     }
     const mode = this.mode();

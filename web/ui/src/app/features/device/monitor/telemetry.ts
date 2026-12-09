@@ -12,6 +12,16 @@ export function pacDirection(pacW: number): 'out' | 'in' | undefined {
   return undefined;
 }
 
+/** Flow is a direction shown as a triangle: export (up, green) leaves the
+ * battery or the site, import (down, red) comes in. */
+export type Flow = 'export' | 'import';
+
+/** pacFlow is the inverter flow as a triangle: out of the battery is export. */
+export function pacFlow(pacW: number): Flow | undefined {
+  const d = pacDirection(pacW);
+  return d === 'out' ? 'export' : d === 'in' ? 'import' : undefined;
+}
+
 /** gridDirection names the flow at the grid connection; a value shown as zero has none. */
 export function gridDirection(feedInW: number): 'import' | 'export' | undefined {
   if (Math.abs(feedInW) < 50) return undefined;
