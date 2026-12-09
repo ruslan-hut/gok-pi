@@ -1,4 +1,4 @@
-import type { AgentConfig, AgentSummary, BatteryScanRequest, BatteryScanResult, ChargerLink, ChargerSession, DBRecordsQuery, DBRecordsResponse, DBStatsResponse, EmailProviderStatus, HistoryResponse, PriceLimits, PricesState, SessionsResponse } from "./types";
+import type { AgentConfig, AgentSummary, BatteryScanRequest, BatteryScanResult, ChargerLink, ChargerSession, DBRecordsQuery, DBRecordsResponse, DBStatsResponse, EmailProviderStatus, HistoryResponse, PriceLimits, PricesState, RecommendationResponse, RecommendationSite, SessionsResponse, SiteEvaluationRecord } from "./types";
 
 const AUTH_TOKEN_KEY = "gok-pi-auth-token";
 const AUTH_EXPIRY_KEY = "gok-pi-auth-expires";
@@ -422,4 +422,47 @@ export async function scanForBattery(
     throw new Error(text.trim() || `Scan failed: ${res.statusText}`);
   }
   return (await res.json()) as BatteryScanResult;
+}
+
+// Site recommendation (P-179). All three endpoints require login.
+
+export async function fetchRecommendationSites(): Promise<RecommendationSite[]> {
+  const res = await fetch("/api/recommendation/sites", { headers: { ...getAuthHeaders() } });
+  if (!res.ok) {
+    throw new Error(`Failed to load recommendation sites: ${res.statusText}`);
+  }
+  return ((await res.json()) as { sites: RecommendationSite[] }).sites;
+}
+
+function recommendationQuery(agentId: string, battery: string, extra?: Record<string, string>): string {
+  const params = new URLSearchParams({ agent_id: agentId, battery, ...extra });
+  return params.toString();
+}
+
+export async function fetchRecommendation(agentId: string, battery: string, date?: string): Promise<RecommendationResponse> {
+  const qs = recommendationQuery(agentId, battery, date ? { date } : undefined);
+  const res = await fetch(`/api/recommendation?${qs}`, { headers: { ...getAuthHeaders() } });
+  if (!res.ok) {
+    throw new Error((await res.text()) || `Failed to load recommendation: ${res.statusText}`);
+  }
+  return (await res.json()) as RecommendationResponse;
+}
+
+export async function recomputeRecommendation(agentId: string, battery: string, date?: string): Promise<RecommendationResponse> {
+  const qs = recommendationQuery(agentId, battery, date ? { date } : undefined);
+  const res = await fetch(`/api/recommendation?${qs}`, { method: "POST", headers: { ...getAuthHeaders() } });
+  if (!res.ok) {
+    throw new Error((await res.text()) || `Recompute failed: ${res.statusText}`);
+  }
+  return (await res.json()) as RecommendationResponse;
+}
+
+export async function fetchRecommendationEvaluations(agentId: string, battery: string): Promise<SiteEvaluationRecord[]> {
+  const res = await fetch(`/api/recommendation/evaluations?${recommendationQuery(agentId, battery)}`, {
+    headers: { ...getAuthHeaders() },
+  });
+  if (!res.ok) {
+    throw new Error((await res.text()) || `Failed to load evaluations: ${res.statusText}`);
+  }
+  return ((await res.json()) as { evaluations: SiteEvaluationRecord[] }).evaluations;
 }

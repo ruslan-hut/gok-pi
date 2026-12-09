@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import { BatteryCard } from "./BatteryCard";
 import { HistoryPanel } from "./HistoryPanel";
+import { RecommendationPanel } from "./RecommendationPanel";
 import { SystemSummary } from "../layout/SystemSummary";
 import type {
   AgentConfig,
@@ -107,6 +108,14 @@ export function MonitorTab({
         agentId={selectedAgent.agent.id}
         batteryNames={batteryNames}
       />
+
+      {/* One step forward: tomorrow's advice, where configured. Login only. */}
+      {!readonly && (
+        <RecommendationPanel
+          agentId={selectedAgent.agent.id}
+          batteryNames={batteryNames}
+        />
+      )}
     </>
   );
 }

@@ -436,3 +436,99 @@ export interface BatteryScanResult {
   elapsed_ms: number;
   truncated?: boolean;
 }
+
+/** Site recommendation (P-179): advice only, see doc/site-recommendation.md. */
+export interface RecommendationSite {
+  agent_id: string;
+  battery: string;
+  timezone: string;
+  tomorrow: string;
+}
+
+export interface RecommendationScenario {
+  import_kwh: number;
+  export_kwh: number;
+  discharge_kwh: number;
+  grid_charge_kwh: number;
+  start_soc_kwh: number;
+  end_soc_kwh: number;
+  total_eur: number;
+  /** Cost corrected for the SoC left at the end of the day; compare these. */
+  adjusted_eur: number;
+}
+
+export interface RecommendationHour {
+  start: string;
+  local: string;
+  period: number;
+  spot_eur_mwh: number;
+  buy_eur_kwh: number;
+  load_kw: number;
+  load_mean_kw: number;
+  load_quantile_kw: number;
+  pv_kw: number;
+  soc_start_pct: number;
+  battery_kwh: number;
+  grid_kwh: number;
+  grid_charge_kwh: number;
+  threshold_eur_kwh: number;
+  hold: boolean;
+  charge: boolean;
+}
+
+export interface RecommendationPayload {
+  date: string;
+  timezone: string;
+  computed_at: string;
+  summary: string[];
+  inputs: {
+    start_soc_pct: number;
+    start_soc_source: string;
+    load_mean_kwh: number;
+    load_quantile_kwh: number;
+    load_quantile: number;
+    load_history_days: number;
+    hours_without_load_history: number;
+    pv_kwh: number;
+    pv_source: string;
+    spot_avg_eur_mwh: number;
+    buy_avg_eur_kwh: number;
+    lookahead_prices: string;
+  };
+  night_charge: {
+    charge: boolean;
+    target_soc_pct?: number;
+    grid_kwh?: number;
+    power_kw?: number;
+    from?: string;
+    until?: string;
+    effective_price_eur_kwh?: number;
+    covered_price_eur_kwh?: number;
+    deficit_kwh: number;
+  };
+  self: RecommendationScenario;
+  recommended: RecommendationScenario;
+  hours: RecommendationHour[];
+}
+
+export interface SiteRecommendationRecord {
+  date: string;
+  computed_at: string;
+  summary: string;
+  payload: RecommendationPayload;
+}
+
+export interface RecommendationResponse {
+  date: string;
+  recommendation: SiteRecommendationRecord | null;
+}
+
+export interface SiteEvaluationRecord {
+  date: string;
+  computed_at: string;
+  actual_eur: number;
+  self_eur: number;
+  recommended_eur: number | null;
+  optimal_eur: number;
+  coverage: number;
+}

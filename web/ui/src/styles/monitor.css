@@ -735,3 +735,142 @@
     justify-content: space-between;
   }
 }
+
+/* Site recommendation (P-179): tomorrow's advice and the fact record. */
+.recommendation-summary {
+  margin: 0;
+  padding-left: 1.1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  color: var(--color-text-heading);
+}
+
+.recommendation-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem var(--space-lg);
+  font-size: 0.78rem;
+  color: var(--color-text-muted);
+}
+
+.recommendation-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  overflow-x: auto;
+}
+
+.recommendation-bar-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 56px;
+}
+
+.recommendation-bar-row.axis {
+  height: auto;
+  font-size: 0.7rem;
+  color: var(--color-text-dim);
+  font-variant-numeric: tabular-nums;
+}
+
+.recommendation-bar-label {
+  flex: 0 0 3rem;
+  align-self: center;
+  font-size: 0.7rem;
+  color: var(--color-text-dim);
+}
+
+.recommendation-bar-cell {
+  position: relative;
+  flex: 1 0 12px;
+  height: 100%;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.recommendation-bar {
+  width: 100%;
+  border-radius: 2px 2px 0 0;
+}
+
+.recommendation-bar.price {
+  background: var(--color-text-dim);
+}
+
+.recommendation-bar.price.hold {
+  background: var(--color-warning);
+}
+
+.recommendation-bar.price.charge {
+  background: var(--color-primary);
+}
+
+.recommendation-bar.load {
+  position: absolute;
+  bottom: 0;
+  background: var(--color-bg-muted);
+  border: 1px solid var(--color-text-dim);
+}
+
+.recommendation-bar.pv {
+  position: absolute;
+  bottom: 0;
+  width: 50%;
+  background: var(--color-success);
+  opacity: 0.8;
+}
+
+.recommendation-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.5rem;
+  font-size: 0.7rem;
+  color: var(--color-text-dim);
+}
+
+.recommendation-legend .swatch {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  margin-left: 0.4rem;
+}
+
+.recommendation-legend .swatch.price { background: var(--color-text-dim); }
+.recommendation-legend .swatch.hold { background: var(--color-warning); }
+.recommendation-legend .swatch.charge { background: var(--color-primary); }
+.recommendation-legend .swatch.load { background: var(--color-bg-muted); border: 1px solid var(--color-text-dim); }
+.recommendation-legend .swatch.pv { background: var(--color-success); }
+
+.recommendation-evals h3 {
+  margin: 0 0 var(--space-xs);
+  font-size: 0.85rem;
+  color: var(--color-text-muted);
+}
+
+.recommendation-evals table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.recommendation-evals th,
+.recommendation-evals td {
+  padding: 0.2rem 0.4rem;
+  text-align: right;
+  border-bottom: 1px solid var(--border-color-subtle);
+}
+
+.recommendation-evals th:first-child,
+.recommendation-evals td:first-child {
+  text-align: left;
+}
+
+.recommendation-evals td.warn {
+  color: var(--color-warning);
+}
