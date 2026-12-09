@@ -11,10 +11,13 @@ export const SECTIONS: readonly { id: ConfigSection; icon: string }[] = [
   { id: 'advanced', icon: 'code' },
 ];
 
-/** Driver options must match the names registered in battery/driver (backend). */
-export const DRIVERS: readonly { value: string; label: string }[] = [
+/**
+ * Driver options must match the names registered in battery/driver (backend).
+ * `note` is an i18n key shown in brackets after the label.
+ */
+export const DRIVERS: readonly { value: string; label: string; note?: string }[] = [
   { value: 'sonnen', label: 'Sonnen' },
-  { value: 'huawei', label: 'Huawei (read-only)' },
+  { value: 'huawei', label: 'Huawei', note: 'configure.batteries.readOnlyDriver' },
 ];
 
 export const ENVS = ['local', 'dev', 'prod'] as const;
@@ -69,4 +72,29 @@ export function parseDraft(draft: string, stored: AgentConfig | null, agentEnv?:
 export function num(v: unknown): number {
   const n = Number(v);
   return Number.isFinite(n) ? n : 0;
+}
+
+/**
+ * RowKeys gives the rows of an edited list stable track keys without putting
+ * anything into the rows themselves, so the saved JSON stays as it was. Rows
+ * added or dropped elsewhere (raw JSON, a remote update) are matched by
+ * position at the end of the list.
+ */
+export class RowKeys {
+  private ids: number[] = [];
+  private next = 0;
+
+  at(index: number, length: number): number {
+    if (this.ids.length > length) this.ids.length = length;
+    while (this.ids.length < length) this.ids.push(this.next++);
+    return this.ids[index];
+  }
+
+  remove(index: number): void {
+    this.ids.splice(index, 1);
+  }
+
+  reset(): void {
+    this.ids = [];
+  }
 }

@@ -47,7 +47,8 @@
       "autoSchedule": "Auto schedule",
       "autoScheduleHelp": "Generate charge and discharge windows from electricity prices.",
       "limitsHelp": "Power and SoC limits are used when no schedule is active.",
-      "limitsHelpAuto": "Power and SoC limits apply to auto-generated schedule windows, and when no schedule is active."
+      "limitsHelpAuto": "Power and SoC limits apply to auto-generated schedule windows, and when no schedule is active.",
+      "readOnlyDriver": "read-only"
     },
     "schedules": {
       "intro": "Time windows that charge or discharge a battery. Times are read in the device timezone",
@@ -102,7 +103,8 @@
       "durationHelp": "Safety cap: the battery is released after this long even if the charger never reports the end. 0 disables it.",
       "separate": "Charger links are saved separately from the device configuration.",
       "save": "Save charger links",
-      "saved": "Charger links saved"
+      "saved": "Charger links saved",
+      "minutes": "min"
     },
     "email": {
       "intro": "Daily, weekly and monthly reports, and offline alerts, for this device.",

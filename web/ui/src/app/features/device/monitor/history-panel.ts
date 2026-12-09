@@ -112,21 +112,25 @@ export class HistoryPanel {
     inject(DestroyRef).onDestroy(() => clearInterval(timer));
   }
 
+  private seq = 0;
+
   private async load(agentId: string, battery: string, hours: number): Promise<void> {
     if (!agentId || !battery) return;
+    const id = ++this.seq;
+    const stale = () => id !== this.seq || agentId !== this.agentId() || battery !== this.battery() || hours !== this.hours();
     this.loading.set(true);
     try {
       const res = await this.api.fetchHistory({ agentId, battery, hours });
-      if (battery !== this.battery() || hours !== this.hours()) return;
+      if (stale()) return;
       const to = Date.now();
       this.points.set(res.points ?? []);
       this.bounds.set({ from: to - hours * 3600_000, to });
       this.error.set(null);
       this.loadedOnce.set(true);
     } catch (err) {
-      this.error.set(this.notify.errorText(err));
+      if (!stale()) this.error.set(this.notify.errorText(err));
     } finally {
-      this.loading.set(false);
+      if (id === this.seq) this.loading.set(false);
     }
   }
 

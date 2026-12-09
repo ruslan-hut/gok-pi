@@ -6,7 +6,7 @@
         <mat-select
           [value]="stream()"
           (valueChange)="stream.set($event)"
-          [disabled]="disabled() || loading()"
+          [disabled]="disabled()"
           [aria-label]="'service.logs.stream' | translate"
         >
           @for (s of streams; track s) {
@@ -18,7 +18,7 @@
         <mat-select
           [value]="lines()"
           (valueChange)="lines.set($event)"
-          [disabled]="disabled() || loading()"
+          [disabled]="disabled()"
           [aria-label]="'service.logs.lines' | translate"
         >
           @for (n of lineOptions; track n) {

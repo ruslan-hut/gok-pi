@@ -9,7 +9,7 @@ import { MatTooltip } from '@angular/material/tooltip';
 import { TranslatePipe } from '@ngx-translate/core';
 import { AgentConfig, BatteryConfig, TOKEN_MASK } from '../../../core/types';
 import { Empty, Icon } from '../../../kit';
-import { DRIVERS, newBattery, num } from './config-model';
+import { DRIVERS, RowKeys, newBattery, num } from './config-model';
 
 /** Batteries edits the batteries the agent polls and controls, all fields open. */
 @Component({
@@ -39,6 +39,11 @@ export class Batteries {
   protected readonly drivers = DRIVERS;
   protected readonly mask = TOKEN_MASK;
   protected readonly num = num;
+  private readonly keys = new RowKeys();
+
+  protected rowKey(index: number): number {
+    return this.keys.at(index, this.config().batteries.length);
+  }
 
   protected patch(index: number, patch: Partial<BatteryConfig>): void {
     const cfg = this.config();
@@ -58,6 +63,7 @@ export class Batteries {
 
   protected remove(index: number): void {
     const cfg = this.config();
+    this.keys.remove(index);
     this.configChange.emit({ ...cfg, batteries: cfg.batteries.filter((_, i) => i !== index) });
   }
 }

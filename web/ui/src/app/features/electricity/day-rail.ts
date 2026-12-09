@@ -217,16 +217,24 @@ export class DayRail {
   private sessionLanes(): Omit<Lane, 'y'>[] {
     const byBattery = new Map<string, Block[]>();
     const now = this.clock.now();
+    const dayStart = new Date(`${this.data().date}T00:00:00`);
+    const dayEnd = new Date(dayStart);
+    dayEnd.setDate(dayEnd.getDate() + 1);
+    const hourOf = (d: Date) =>
+      d <= dayStart ? 0 : d >= dayEnd ? 24 : d.getHours() + d.getMinutes() / 60;
     for (const s of this.sessions()) {
       if (s.type !== 'charge' && s.type !== 'discharge') continue;
       const start = new Date(s.started_at);
       if (Number.isNaN(start.getTime())) continue;
-      const from = start.getHours() + start.getMinutes() / 60;
       const open = !s.ended_at;
       const end = open ? new Date(now) : new Date(s.ended_at as string);
-      // A session running past midnight is clamped to the end of this day's axis.
-      const rawTo = end.getHours() + end.getMinutes() / 60;
-      const to = rawTo <= from ? 24 : rawTo;
+      if (Number.isNaN(end.getTime())) continue;
+      // Sessions crossing midnight are clipped to this day's axis on either side.
+      const valid = !Number.isNaN(dayStart.getTime());
+      if (valid && (end < dayStart || start >= dayEnd)) continue;
+      const from = valid ? hourOf(start) : start.getHours() + start.getMinutes() / 60;
+      const rawTo = valid ? hourOf(end) : end.getHours() + end.getMinutes() / 60;
+      const to = rawTo <= from ? Math.min(from + 0.05, 24) : rawTo;
       const blocks = byBattery.get(s.battery_name) ?? [];
       blocks.push({
         key: `s-${s.id}`,

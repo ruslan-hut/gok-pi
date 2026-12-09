@@ -46,7 +46,7 @@
   </div>
 
   <div class="pair">
-    <button matButton="filled" class="discharge" type="button" [disabled]="disabled()"
+    <button matButton="filled" class="discharge" type="button" [disabled]="disabled() || powerInvalid()"
       (click)="send('start_discharge', { power: power() })">
       <gk-icon name="play_arrow" [size]="18" />{{ label('start_discharge', 'monitor.commands.startDischarge') | translate }}
     </button>
@@ -57,7 +57,7 @@
   </div>
 
   <div class="pair">
-    <button matButton="filled" class="charge" type="button" [disabled]="disabled()"
+    <button matButton="filled" class="charge" type="button" [disabled]="disabled() || powerInvalid()"
       (click)="send('start_charge', { power: power() })">
       <gk-icon name="play_arrow" [size]="18" />{{ label('start_charge', 'monitor.commands.startCharge') | translate }}
     </button>
@@ -84,7 +84,7 @@
           <span matTextSuffix>%</span>
         </mat-form-field>
       </div>
-      <button matButton="outlined" type="button" [disabled]="disabled()"
+      <button matButton="outlined" type="button" [disabled]="disabled() || limitsInvalid()"
         (click)="send('set_limits', { power_limit: powerLimit(), soc_limit: socLimit() })">
         {{ label('set_limits', 'monitor.commands.updateLimits') | translate }}
       </button>

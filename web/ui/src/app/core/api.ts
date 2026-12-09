@@ -22,9 +22,9 @@ import {
 } from './types';
 
 /**
- * ApiError carries the HTTP status and the server's text. `key` is an i18n
- * key for the statuses the UI explains itself (401, 404); otherwise show
- * `message`.
+ * ApiError carries the HTTP status and the server's text. `key` is an i18n key
+ * for what the UI explains itself (401, no connection) and for a failure the
+ * server sent no text for; otherwise show `message`.
  */
 export class ApiError extends Error {
   constructor(
@@ -73,16 +73,16 @@ function enc(id: string): string {
 export class Api {
   private readonly http = inject(HttpClient);
 
-  private async call<T>(obs: Observable<T>, fallback: string): Promise<T> {
+  private async call<T>(obs: Observable<T>, fallbackKey: string): Promise<T> {
     try {
       return await firstValueFrom(obs);
     } catch (err) {
-      throw toApiError(err, fallback);
+      throw toApiError(err, fallbackKey);
     }
   }
 
   fetchAgents(): Promise<AgentSummary[]> {
-    return this.call(this.http.get<AgentSummary[]>('/api/agents'), 'Failed to load agents');
+    return this.call(this.http.get<AgentSummary[]>('/api/agents'), 'errors.loadAgents');
   }
 
   sendCommand(agentId: string, command: string, target: string, payload?: unknown): Promise<void> {
@@ -90,7 +90,7 @@ export class Api {
     if (payload !== undefined) body['payload'] = payload;
     return this.call(
       this.http.post(`/api/agents/${enc(agentId)}`, body, { responseType: 'text' }),
-      'Command failed',
+      'errors.command',
     ).then(() => undefined);
   }
 
@@ -98,7 +98,7 @@ export class Api {
     try {
       return await this.call(
         this.http.get<AgentConfig>(`/api/agents/${enc(agentId)}/config`),
-        'Failed to load config',
+        'errors.loadConfig',
       );
     } catch (err) {
       if (err instanceof ApiError && err.status === 404) return null;
@@ -109,7 +109,7 @@ export class Api {
   updateAgentConfig(agentId: string, payload: AgentConfigPayload): Promise<AgentConfig> {
     return this.call(
       this.http.put<AgentConfig>(`/api/agents/${enc(agentId)}/config`, payload),
-      'Failed to update config',
+      'errors.saveConfig',
     );
   }
 
@@ -119,18 +119,18 @@ export class Api {
         params: params({ lines: opts.lines, stream: opts.stream }),
         responseType: 'text',
       }),
-      'Failed to fetch logs',
+      'errors.loadLogs',
     );
   }
 
   fetchPrices(): Promise<PricesState> {
-    return this.call(this.http.get<PricesState>('/api/prices'), 'Failed to load prices');
+    return this.call(this.http.get<PricesState>('/api/prices'), 'errors.loadPrices');
   }
 
   savePriceLimits(limits: PriceLimits): Promise<PriceLimits> {
     return this.call(
       this.http.put<PriceLimits>('/api/price-limits', limits),
-      'Failed to save price limits',
+      'errors.savePriceLimits',
     );
   }
 
@@ -150,7 +150,7 @@ export class Api {
           hours: opts.hours,
         }),
       }),
-      'Failed to load sessions',
+      'errors.loadSessions',
     );
   }
 
@@ -171,26 +171,26 @@ export class Api {
           hours: opts.hours,
         }),
       }),
-      'Failed to load history',
+      'errors.loadHistory',
     );
   }
 
   fetchEmailStatus(): Promise<EmailProviderStatus> {
     return this.call(
       this.http.get<EmailProviderStatus>('/api/email/status'),
-      'Failed to load email status',
+      'errors.loadEmailStatus',
     );
   }
 
   sendEmailTest(agentId: string, recipients: string[]): Promise<EmailTestResponse> {
     return this.call(
       this.http.post<EmailTestResponse>(`/api/agents/${enc(agentId)}/email-test`, { recipients }),
-      'Failed to send test email',
+      'errors.sendTestEmail',
     );
   }
 
   fetchChargerLinks(): Promise<ChargerLink[]> {
-    return this.call(this.http.get<ChargerLink[]>('/api/charger-links'), 'Failed to load charger links');
+    return this.call(this.http.get<ChargerLink[]>('/api/charger-links'), 'errors.loadChargerLinks');
   }
 
   /**
@@ -201,14 +201,14 @@ export class Api {
   saveChargerLinks(links: ChargerLink[]): Promise<ChargerLink[]> {
     return this.call(
       this.http.put<ChargerLink[]>('/api/charger-links', links),
-      'Failed to save charger links',
+      'errors.saveChargerLinks',
     );
   }
 
   fetchChargerSessions(): Promise<ChargerSession[]> {
     return this.call(
       this.http.get<ChargerSession[]>('/api/charger-sessions'),
-      'Failed to load charger sessions',
+      'errors.loadChargerSessions',
     );
   }
 
@@ -217,7 +217,7 @@ export class Api {
       this.http.get<DBStatsResponse>('/api/db-stats', {
         params: params({ from: period?.from, to: period?.to }),
       }),
-      'Failed to load DB stats',
+      'errors.loadDbStats',
     );
   }
 
@@ -234,7 +234,7 @@ export class Api {
           offset: q.offset,
         }),
       }),
-      'Failed to load records',
+      'errors.loadRecords',
     );
   }
 
@@ -245,7 +245,7 @@ export class Api {
   restartAgent(agentId: string): Promise<void> {
     return this.call(
       this.http.post(`/api/agents/${enc(agentId)}/restart`, null, { responseType: 'text' }),
-      'Restart failed',
+      'errors.restart',
     ).then(() => undefined);
   }
 
@@ -256,14 +256,14 @@ export class Api {
   scanForBattery(agentId: string, request: BatteryScanRequest = {}): Promise<BatteryScanResult> {
     return this.call(
       this.http.post<BatteryScanResult>(`/api/agents/${enc(agentId)}/scan-battery`, request),
-      'Scan failed',
+      'errors.scan',
     );
   }
 
   async fetchRecommendationSites(): Promise<RecommendationSite[]> {
     const res = await this.call(
       this.http.get<{ sites: RecommendationSite[] }>('/api/recommendation/sites'),
-      'Failed to load recommendation sites',
+      'errors.loadRecSites',
     );
     return res.sites ?? [];
   }
@@ -273,7 +273,7 @@ export class Api {
       this.http.get<RecommendationResponse>('/api/recommendation', {
         params: params({ agent_id: agentId, battery, date }),
       }),
-      'Failed to load recommendation',
+      'errors.loadRec',
     );
   }
 
@@ -282,7 +282,7 @@ export class Api {
       this.http.post<RecommendationResponse>('/api/recommendation', null, {
         params: params({ agent_id: agentId, battery, date }),
       }),
-      'Recompute failed',
+      'errors.recompute',
     );
   }
 
@@ -291,13 +291,14 @@ export class Api {
       this.http.get<{ evaluations: SiteEvaluationRecord[] }>('/api/recommendation/evaluations', {
         params: params({ agent_id: agentId, battery }),
       }),
-      'Failed to load evaluations',
+      'errors.loadEvaluations',
     );
     return res.evaluations ?? [];
   }
 }
 
-function toApiError(err: unknown, fallback: string): ApiError {
+/** toApiError keeps the server's text when it sent one; otherwise `key` names the fallback. */
+function toApiError(err: unknown, fallbackKey: string): ApiError {
   if (err instanceof HttpErrorResponse) {
     const status = err.status;
     let text = '';
@@ -305,8 +306,10 @@ function toApiError(err: unknown, fallback: string): ApiError {
     else if (err.error && typeof err.error === 'object' && 'error' in err.error) {
       text = String((err.error as { error: unknown }).error);
     }
-    const key = status === 401 ? 'errors.loginRequired' : status === 0 ? 'errors.network' : undefined;
-    return new ApiError(text || `${fallback}: ${err.statusText || status}`, status, key);
+    if (status === 401) return new ApiError(text, status, 'errors.loginRequired');
+    if (status === 0) return new ApiError(text, status, 'errors.network');
+    return new ApiError(text, status, text ? undefined : fallbackKey);
   }
-  return new ApiError(err instanceof Error ? err.message : fallback, 0);
+  const text = err instanceof Error ? err.message : '';
+  return new ApiError(text, 0, text ? undefined : fallbackKey);
 }

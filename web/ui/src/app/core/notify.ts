@@ -27,11 +27,12 @@ export class Notify {
 
   /** errorText turns an error into a translated line for inline display. */
   errorText(err: unknown, fallbackKey = 'errors.generic'): string {
-    if (err instanceof ApiError && err.key) return this.translate.instant(err.key) as string;
-    if (err instanceof Error && err.message) {
-      const translated = this.translate.instant(err.message) as string;
-      return translated;
+    if (err instanceof ApiError && err.key) {
+      const text = this.translate.instant(err.key) as string;
+      // A fallback for a failed response names the status; 401 and offline explain themselves.
+      return err.status > 0 && err.status !== 401 ? `${text} (HTTP ${err.status})` : text;
     }
+    if (err instanceof Error && err.message) return this.translate.instant(err.message) as string;
     return this.translate.instant(fallbackKey) as string;
   }
 }

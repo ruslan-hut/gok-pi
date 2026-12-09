@@ -143,11 +143,11 @@
         </div>
         <div class="kv">
           <span class="k">{{ 'sessions.detail.socStart' | translate }}</span>
-          <span class="v">{{ r.soc_start ? (r.soc_start | num: 1) + ' %' : '—' }}</span>
+          <span class="v">{{ r.soc_start != null ? (r.soc_start | num: 1) + ' %' : '—' }}</span>
         </div>
         <div class="kv">
           <span class="k">{{ 'sessions.detail.socEnd' | translate }}</span>
-          <span class="v">{{ r.soc_end ? (r.soc_end | num: 1) + ' %' : '—' }}</span>
+          <span class="v">{{ r.soc_end != null ? (r.soc_end | num: 1) + ' %' : '—' }}</span>
         </div>
         <div class="kv">
           <span class="k">{{ 'sessions.detail.avgPrice' | translate }}</span>

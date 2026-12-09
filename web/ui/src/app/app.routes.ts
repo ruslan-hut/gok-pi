@@ -16,6 +16,7 @@ export const routes: Routes = [
   {
     path: 'sessions',
     canActivate: [authGuard],
+    runGuardsAndResolvers: 'always',
     loadComponent: () => import('./features/sessions/sessions').then((m) => m.SessionsPage),
   },
   {

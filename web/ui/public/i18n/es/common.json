@@ -69,7 +69,29 @@
   "errors": {
     "generic": "Algo ha fallado",
     "loginRequired": "Inicie sesión para hacer esto.",
-    "network": "No se puede contactar con el servidor."
+    "network": "No se puede contactar con el servidor.",
+    "loadAgents": "No se pudieron cargar los dispositivos",
+    "command": "El comando ha fallado",
+    "loadConfig": "No se pudo cargar la configuración",
+    "saveConfig": "No se pudo guardar la configuración",
+    "loadLogs": "No se pudieron cargar los registros",
+    "loadPrices": "No se pudieron cargar los precios",
+    "savePriceLimits": "No se pudieron guardar los límites de precio",
+    "loadSessions": "No se pudieron cargar las sesiones",
+    "loadHistory": "No se pudo cargar el historial",
+    "loadEmailStatus": "No se pudo cargar el estado del correo",
+    "sendTestEmail": "No se pudo enviar el correo de prueba",
+    "loadChargerLinks": "No se pudieron cargar los enlaces de cargadores",
+    "saveChargerLinks": "No se pudieron guardar los enlaces de cargadores",
+    "loadChargerSessions": "No se pudieron cargar las sesiones de carga",
+    "loadDbStats": "No se pudieron cargar las estadísticas de la base de datos",
+    "loadRecords": "No se pudieron cargar los registros de sesiones",
+    "restart": "El reinicio ha fallado",
+    "scan": "El escaneo ha fallado",
+    "loadRecSites": "No se pudieron cargar los sitios con recomendación",
+    "loadRec": "No se pudo cargar la recomendación",
+    "recompute": "El recálculo ha fallado",
+    "loadEvaluations": "No se pudieron cargar las evaluaciones"
   },
   "agents": {
     "disconnected": "{{name}} desconectado"

@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, untracked } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatTooltip } from '@angular/material/tooltip';
@@ -38,6 +38,19 @@ export class App {
   );
 
   protected readonly isLogin = computed(() => this.url().startsWith('/login'));
+
+  constructor() {
+    // A session that expires mid-visit re-runs the route guards, so a page
+    // that needs login moves to the login form instead of showing errors.
+    let wasLoggedIn = this.auth.loggedIn();
+    effect(() => {
+      const loggedIn = this.auth.loggedIn();
+      if (wasLoggedIn && !loggedIn && !untracked(() => this.router.currentNavigation())) {
+        untracked(() => this.router.navigateByUrl(this.router.url, { onSameUrlNavigation: 'reload' }));
+      }
+      wasLoggedIn = loggedIn;
+    });
+  }
 
   protected readonly languageOptions = LANGUAGES.map((l) => ({ value: l, label: l.toUpperCase() }));
 

@@ -160,6 +160,10 @@ export class ConfigurePage implements HasUnsavedChanges {
     return this.ctx.dirty() || this.chargers.dirty();
   }
 
+  discardChanges(): void {
+    this.ctx.reset();
+  }
+
   protected change(cfg: AgentConfig): void {
     this.ctx.setDraft(formatConfigDraft(cfg));
   }

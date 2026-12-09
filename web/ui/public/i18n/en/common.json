@@ -69,7 +69,29 @@
   "errors": {
     "generic": "Something went wrong",
     "loginRequired": "Sign in to do this.",
-    "network": "The server cannot be reached."
+    "network": "The server cannot be reached.",
+    "loadAgents": "Failed to load agents",
+    "command": "Command failed",
+    "loadConfig": "Failed to load configuration",
+    "saveConfig": "Failed to save configuration",
+    "loadLogs": "Failed to load logs",
+    "loadPrices": "Failed to load prices",
+    "savePriceLimits": "Failed to save price limits",
+    "loadSessions": "Failed to load sessions",
+    "loadHistory": "Failed to load history",
+    "loadEmailStatus": "Failed to load email status",
+    "sendTestEmail": "Failed to send test email",
+    "loadChargerLinks": "Failed to load charger links",
+    "saveChargerLinks": "Failed to save charger links",
+    "loadChargerSessions": "Failed to load charger sessions",
+    "loadDbStats": "Failed to load database statistics",
+    "loadRecords": "Failed to load records",
+    "restart": "Restart failed",
+    "scan": "Scan failed",
+    "loadRecSites": "Failed to load recommendation sites",
+    "loadRec": "Failed to load recommendation",
+    "recompute": "Recompute failed",
+    "loadEvaluations": "Failed to load evaluations"
   },
   "agents": {
     "disconnected": "{{name}} disconnected"

@@ -67,7 +67,8 @@ export class Agents {
     effect(() => {
       this.watchedAgentId();
       untracked(() => {
-        if (!this.statusMessageFrozen()) this.lastStatusMessage.set('');
+        this.statusMessageFrozen.set(false);
+        this.lastStatusMessage.set('');
       });
     });
   }
@@ -109,10 +110,10 @@ export class Agents {
             connected: isConnected(agent),
             device_name: prev[agent.agent.id]?.device_name,
           };
-          this.prefetchConfig(agent.agent.id);
         }
         return next;
       });
+      for (const agent of list) this.prefetchConfig(agent.agent.id);
     } catch (err) {
       this.notify.error(err);
     } finally {
@@ -128,7 +129,7 @@ export class Agents {
       .then((cfg) => {
         if (cfg) this.setDeviceName(agentId, cfg.device_name ?? '');
       })
-      .catch(() => undefined);
+      .catch(() => this.prefetched.delete(agentId));
   }
 
   private wsUrl(): string {

@@ -10,7 +10,7 @@
   }
 </div>
 
-@for (b of config().batteries; track $index; let i = $index) {
+@for (b of config().batteries; track rowKey($index); let i = $index) {
   <div class="card item">
     <div class="item-head">
       <h3>{{ b.name || ('configure.batteries.unnamed' | translate) }}</h3>
@@ -51,7 +51,7 @@
         <mat-label>{{ 'configure.batteries.driver' | translate }}</mat-label>
         <mat-select [disabled]="disabled()" [value]="b.driver || 'sonnen'" (valueChange)="patch(i, { driver: $event })">
           @for (d of drivers; track d.value) {
-            <mat-option [value]="d.value">{{ d.label }}</mat-option>
+            <mat-option [value]="d.value">{{ d.label }}@if (d.note) { ({{ d.note | translate }})}</mat-option>
           }
         </mat-select>
       </mat-form-field>

@@ -109,13 +109,16 @@ export class ElectricityPage {
 
   protected readonly trackSummary = (s: BatterySummary) => s.battery_name;
 
+  private pricesSeq = 0;
+  private sessionsSeq = 0;
+
   constructor() {
     const destroyRef = inject(DestroyRef);
-    let timer: ReturnType<typeof setInterval> | undefined;
+    const timer = setInterval(() => this.load(), POLL_MS);
     effect((onCleanup) => {
-      const ms = this.hasActive() ? ACTIVE_POLL_MS : POLL_MS;
-      timer = setInterval(() => this.load(), ms);
-      onCleanup(() => clearInterval(timer));
+      if (!this.hasActive()) return;
+      const fast = setInterval(() => this.loadSessions(), ACTIVE_POLL_MS);
+      onCleanup(() => clearInterval(fast));
     });
     destroyRef.onDestroy(() => clearInterval(timer));
     this.load();
@@ -123,30 +126,45 @@ export class ElectricityPage {
 
   protected async load(): Promise<void> {
     this.loading.set(true);
+    await Promise.all([this.loadPrices(), this.loadSessions()]);
+    this.loading.set(false);
+  }
+
+  private async loadPrices(): Promise<void> {
+    const id = ++this.pricesSeq;
+    try {
+      const data = await this.api.fetchPrices();
+      if (id !== this.pricesSeq) return;
+      this.state.set(data);
+      this.error.set(null);
+    } catch (err) {
+      if (id === this.pricesSeq) this.error.set(this.notify.errorText(err));
+    }
+  }
+
+  private async loadSessions(): Promise<void> {
+    const id = ++this.sessionsSeq;
     const today = dayBounds(0);
     const yesterday = dayBounds(1);
     await Promise.all([
       this.api
-        .fetchPrices()
-        .then((data) => {
-          this.state.set(data);
-          this.error.set(null);
-        })
-        .catch((err) => this.error.set(this.notify.errorText(err))),
-      this.api
         .fetchSessions({ since: today.since })
         .then((data) => {
+          if (id !== this.sessionsSeq) return;
           this.today.set(data);
           this.sessError.set(null);
         })
-        .catch((err) => this.sessError.set(this.notify.errorText(err))),
+        .catch((err) => {
+          if (id === this.sessionsSeq) this.sessError.set(this.notify.errorText(err));
+        }),
       // Yesterday is context only; its failure is not worth a message.
       this.api
         .fetchSessions({ since: yesterday.since, until: yesterday.until })
-        .then((data) => this.yesterday.set(data))
+        .then((data) => {
+          if (id === this.sessionsSeq) this.yesterday.set(data);
+        })
         .catch(() => undefined),
     ]);
-    this.loading.set(false);
   }
 
   protected summary(r: unknown): BatterySummary {

@@ -121,8 +121,17 @@ export class EmailReports {
     this.emit({ enabled });
   }
 
-  protected setHour(v: unknown): void {
-    this.emit({ send_hour: Math.max(0, Math.min(23, num(v))) });
+  /** The hour as typed; committed on blur so clearing the field to retype does not store 0. */
+  protected readonly hourText = signal<string | null>(null);
+
+  protected commitHour(): void {
+    const text = this.hourText();
+    this.hourText.set(null);
+    if (text === null || text.trim() === '') return;
+    const n = Number(text);
+    if (!Number.isFinite(n)) return;
+    const hour = Math.max(0, Math.min(23, Math.round(n)));
+    if (hour !== this.cfg().send_hour) this.emit({ send_hour: hour });
   }
 
   protected patchRecipient(index: number, patch: Partial<EmailRecipient>): void {

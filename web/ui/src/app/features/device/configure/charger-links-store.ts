@@ -1,6 +1,7 @@
 import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
-import { Api } from '../../../core/api';
+import { Api, ApiError } from '../../../core/api';
 import { Notify } from '../../../core/notify';
+import { RowKeys } from './config-model';
 import { ChargerLink, ChargerSession } from '../../../core/types';
 import { DeviceContext } from '../device-context';
 
@@ -61,25 +62,39 @@ export class ChargerLinksStore {
     });
   }
 
+  /** Bumped by every load and save, so a late load cannot overwrite a newer result. */
+  private seq = 0;
+  private readonly keys = new RowKeys();
+
+  /** rowKey is a stable track key for the link at index, not stored in the link. */
+  rowKey(index: number): number {
+    return this.keys.at(index, this.links().length);
+  }
+
   async load(): Promise<void> {
     const id = this.agentId();
     if (!id) return;
+    const req = ++this.seq;
     this.loading.set(true);
     try {
       const [fetched, active] = await Promise.all([
         this.api.fetchChargerLinks(),
         this.api.fetchChargerSessions().catch(() => [] as ChargerSession[]),
       ]);
+      if (req !== this.seq || id !== this.agentId()) return;
       this.all.set(fetched ?? []);
+      this.keys.reset();
       this.links.set((fetched ?? []).filter((l) => l.agent_id === id));
       this.sessions.set((active ?? []).filter((s) => s.agent_id === id));
       this.dirty.set(false);
       this.error.set(null);
       this.loaded.set(true);
     } catch (err) {
-      this.error.set(this.notify.errorText(err));
+      if (req !== this.seq) return;
+      // Reads are public; a 401 here is an expired session the auth layer already handles.
+      this.error.set(err instanceof ApiError && err.status === 401 ? null : this.notify.errorText(err));
     } finally {
-      this.loading.set(false);
+      if (req === this.seq) this.loading.set(false);
     }
   }
 
@@ -96,6 +111,7 @@ export class ChargerLinksStore {
   }
 
   remove(index: number): void {
+    this.keys.remove(index);
     this.links.update((cur) => cur.filter((_, i) => i !== index));
     this.dirty.set(true);
   }
@@ -103,12 +119,16 @@ export class ChargerLinksStore {
   async save(): Promise<void> {
     const id = this.agentId();
     if (!id) return;
+    const req = ++this.seq;
+    this.loading.set(false);
     this.saving.set(true);
     this.error.set(null);
     try {
       const others = this.all().filter((l) => l.agent_id !== id);
       const stored = await this.api.saveChargerLinks([...others, ...this.links()]);
+      if (req !== this.seq) return;
       this.all.set(stored ?? []);
+      this.keys.reset();
       this.links.set((stored ?? []).filter((l) => l.agent_id === id));
       this.dirty.set(false);
       this.notify.info('configure.chargers.saved');

@@ -32,7 +32,7 @@
 @if (store.loading() && !store.loaded()) {
   <p class="muted">{{ 'configure.chargers.loading' | translate }}</p>
 } @else {
-  @for (link of store.links(); track $index; let i = $index) {
+  @for (link of store.links(); track store.rowKey($index); let i = $index) {
     <div class="card item">
       <div class="item-head">
         <h3>{{ link.name || ('configure.chargers.unnamed' | translate) }}</h3>
@@ -101,7 +101,7 @@
           <mat-label>{{ 'configure.chargers.duration' | translate }}</mat-label>
           <input matInput type="number" min="0" [disabled]="busy()"
             [ngModel]="link.max_duration_min" (ngModelChange)="setDuration(i, $event)" />
-          <span matTextSuffix>min</span>
+          <span matTextSuffix>{{ 'configure.chargers.minutes' | translate }}</span>
           <mat-hint>{{ 'configure.chargers.durationHelp' | translate }}</mat-hint>
         </mat-form-field>
       </div>

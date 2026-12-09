@@ -24,7 +24,7 @@
   <mat-form-field class="hour">
     <mat-label>{{ 'configure.email.sendHour' | translate }}</mat-label>
     <input matInput type="number" min="0" max="23" [disabled]="locked()"
-      [ngModel]="cfg().send_hour" (ngModelChange)="setHour($event)" />
+      [value]="hourText() ?? cfg().send_hour" (input)="hourText.set($any($event.target).value)" (blur)="commitHour()" />
     <span matTextSuffix>h</span>
     <mat-hint>{{ 'configure.email.sendHourHelp' | translate }}</mat-hint>
   </mat-form-field>

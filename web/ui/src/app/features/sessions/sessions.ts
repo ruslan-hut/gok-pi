@@ -221,8 +221,8 @@ export class SessionsPage {
     return s ? fmtDuration(s) : '—';
   }
 
-  protected kwh(wh: number): number | null {
-    return wh ? wh / 1000 : null;
+  protected kwh(wh: number | null | undefined): number | null {
+    return wh != null ? wh / 1000 : null;
   }
 
   protected signed(eur: number): string {

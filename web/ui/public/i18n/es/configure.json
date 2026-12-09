@@ -47,7 +47,8 @@
       "autoSchedule": "Programación automática",
       "autoScheduleHelp": "Generar ventanas de carga y descarga a partir de los precios de la electricidad.",
       "limitsHelp": "Los límites de potencia y SoC se usan cuando no hay ninguna programación activa.",
-      "limitsHelpAuto": "Los límites de potencia y SoC se aplican a las ventanas generadas automáticamente y cuando no hay ninguna programación activa."
+      "limitsHelpAuto": "Los límites de potencia y SoC se aplican a las ventanas generadas automáticamente y cuando no hay ninguna programación activa.",
+      "readOnlyDriver": "solo lectura"
     },
     "schedules": {
       "intro": "Ventanas horarias que cargan o descargan una batería. Las horas se leen en la zona horaria del dispositivo",
@@ -102,7 +103,8 @@
       "durationHelp": "Límite de seguridad: la batería se libera tras este tiempo aunque el cargador no informe del final. 0 lo desactiva.",
       "separate": "Los vínculos de cargadores se guardan aparte de la configuración del dispositivo.",
       "save": "Guardar vínculos",
-      "saved": "Vínculos de cargadores guardados"
+      "saved": "Vínculos de cargadores guardados",
+      "minutes": "min"
     },
     "email": {
       "intro": "Informes diarios, semanales y mensuales, y avisos de desconexión, de este dispositivo.",

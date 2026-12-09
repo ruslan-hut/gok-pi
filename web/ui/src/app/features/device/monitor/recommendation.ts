@@ -138,12 +138,17 @@ export class Recommendation {
     return facts;
   });
 
+  /** Joined so a fresh array with the same names does not refetch the sites. */
+  private readonly namesKey = computed(() => this.batteryNames().join('\n'));
+  private sitesSeq = 0;
+  private loadSeq = 0;
+
   constructor() {
     effect(() => {
       const agentId = this.agentId();
-      const names = this.batteryNames();
+      const key = this.namesKey();
       const loggedIn = this.auth.loggedIn();
-      untracked(() => this.loadSites(agentId, names, loggedIn));
+      untracked(() => this.loadSites(agentId, key ? key.split('\n') : [], loggedIn));
     });
     effect(() => {
       const agentId = this.agentId();
@@ -153,20 +158,23 @@ export class Recommendation {
   }
 
   private async loadSites(agentId: string, names: readonly string[], loggedIn: boolean): Promise<void> {
+    const id = ++this.sitesSeq;
     if (!loggedIn) {
       this.sites.set([]);
       return;
     }
     try {
       const all = await this.api.fetchRecommendationSites();
+      if (id !== this.sitesSeq) return;
       this.sites.set(all.filter((s) => s.agent_id === agentId && names.includes(s.battery)));
     } catch {
       // No recommendations configured, or the session expired: nothing to show.
-      this.sites.set([]);
+      if (id === this.sitesSeq) this.sites.set([]);
     }
   }
 
   private async load(agentId: string, battery: string): Promise<void> {
+    const id = ++this.loadSeq;
     this.rec.set(null);
     this.evals.set([]);
     if (!battery) return;
@@ -175,24 +183,29 @@ export class Recommendation {
         this.api.fetchRecommendation(agentId, battery),
         this.api.fetchRecommendationEvaluations(agentId, battery),
       ]);
-      if (battery !== this.battery()) return;
+      if (id !== this.loadSeq) return;
       this.rec.set(r);
       this.evals.set(e.slice(0, EVALUATIONS_SHOWN));
       this.error.set(null);
     } catch (err) {
-      this.error.set(this.notify.errorText(err));
+      if (id === this.loadSeq) this.error.set(this.notify.errorText(err));
     }
   }
 
   protected async recompute(): Promise<void> {
+    const agentId = this.agentId();
     const battery = this.battery();
     if (!battery) return;
+    const id = ++this.loadSeq;
+    const current = () => id === this.loadSeq && agentId === this.agentId() && battery === this.battery();
     this.busy.set(true);
     try {
-      this.rec.set(await this.api.recomputeRecommendation(this.agentId(), battery, this.rec()?.date));
+      const r = await this.api.recomputeRecommendation(agentId, battery, this.rec()?.date);
+      if (!current()) return;
+      this.rec.set(r);
       this.error.set(null);
     } catch (err) {
-      this.error.set(this.notify.errorText(err));
+      if (current()) this.error.set(this.notify.errorText(err));
     } finally {
       this.busy.set(false);
     }

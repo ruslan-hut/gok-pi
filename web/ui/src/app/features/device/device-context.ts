@@ -59,16 +59,10 @@ export class DeviceContext {
   constructor() {
     effect(() => {
       const id = this.agentId();
-      untracked(() => {
-        this.agents.watchedAgentId.set(id || undefined);
-        this.load(id);
-      });
+      untracked(() => this.load(id));
     });
     const off = this.agents.onConfigUpdate((id, cfg) => this.remoteUpdate(id, cfg));
-    inject(DestroyRef).onDestroy(() => {
-      off();
-      this.agents.watchedAgentId.set(undefined);
-    });
+    inject(DestroyRef).onDestroy(off);
   }
 
   private async load(id: string): Promise<void> {

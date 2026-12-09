@@ -40,9 +40,9 @@ export class BatteryCard {
   private readonly locale = inject(GK_LOCALE);
   private readonly language = inject(Language);
 
-  protected readonly power = signal(500);
-  protected readonly powerLimit = signal(500);
-  protected readonly socLimit = signal(50);
+  protected readonly power = signal<number | null>(500);
+  protected readonly powerLimit = signal<number | null>(500);
+  protected readonly socLimit = signal<number | null>(50);
   protected readonly sent = signal<string | null>(null);
   private sentTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -54,6 +54,12 @@ export class BatteryCard {
   protected readonly disabledReason = computed(() =>
     this.ctx.readonly() ? 'monitor.commands.loginHint' : !this.ctx.online() ? 'monitor.commands.offlineHint' : null,
   );
+
+  protected readonly powerInvalid = computed(() => !positive(this.power()));
+  protected readonly limitsInvalid = computed(() => {
+    const soc = this.socLimit();
+    return !positive(this.powerLimit()) || soc == null || soc < 0 || soc > 100;
+  });
 
   protected readonly live = computed(() => isLive(this.snapshot()));
   protected readonly mode = computed(() => operatingMode(this.snapshot().operating_mode));
@@ -150,4 +156,8 @@ export class BatteryCard {
   protected label(command: string, key: string): string {
     return this.sent() === command ? 'monitor.commands.sent' : key;
   }
+}
+
+function positive(v: number | null): boolean {
+  return v != null && Number.isFinite(v) && v > 0;
 }

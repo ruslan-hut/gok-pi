@@ -1,8 +1,9 @@
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { TranslatePipe } from '@ngx-translate/core';
 import { Agents } from '../../../core/agents';
 import { Badge, Icon } from '../../../kit';
+import { DeviceContext } from '../device-context';
 import { CopyButton } from './copy-button';
 
 /**
@@ -49,6 +50,12 @@ import { CopyButton } from './copy-button';
 })
 export class StatusMessage {
   protected readonly agents = inject(Agents);
+  private readonly ctx = inject(DeviceContext);
+
+  constructor() {
+    effect(() => this.agents.watchedAgentId.set(this.ctx.agentId() || undefined));
+    inject(DestroyRef).onDestroy(() => this.agents.watchedAgentId.set(undefined));
+  }
 
   protected readonly formatted = computed(() => {
     const raw = this.agents.lastStatusMessage();
