@@ -126,7 +126,18 @@
       "self": "Self-consumption",
       "recommended": "Recommended",
       "optimal": "Optimum",
-      "data": "Data"
+      "data": "Data",
+      "summary": {
+        "charge": "Charge from the grid to {{pct}} (≈{{kwh}} kWh, {{kw}} kW {{from}}–{{until}})",
+        "noCharge": "Don't charge from the grid at night",
+        "noHold": "Discharge to any load all day",
+        "hold": "Don't discharge {{windows}}",
+        "holdWindow": "{{from}}–{{until}} (grid {{price}} €/kWh)",
+        "forecast": "Forecast: load {{load}} kWh, PV {{pv}} kWh; {{rec}} vs {{self}} with self-consumption ({{verdict}})",
+        "saving": "saves {{eur}}",
+        "costlier": "{{eur}} more",
+        "same": "no difference"
+      }
     }
   }
 }

@@ -474,6 +474,7 @@ export interface RecommendationPayload {
   date: string;
   timezone: string;
   computed_at: string;
+  /** The advice in Russian; the UI builds its own text from the fields below. */
   summary: string[];
   inputs: {
     start_soc_pct: number;
@@ -500,6 +501,8 @@ export interface RecommendationPayload {
     covered_price_eur_kwh?: number;
     deficit_kwh: number;
   };
+  /** Hours not to discharge; older records may lack it. */
+  hold?: { from: string; until: string; avg_buy_eur_kwh: number }[];
   self: RecommendationScenario;
   recommended: RecommendationScenario;
   hours: RecommendationHour[];

@@ -45,7 +45,7 @@
       }
       @if (payload(); as p) {
         <ul class="summary">
-          @for (line of p.summary; track $index) {
+          @for (line of summary(); track $index) {
             <li>{{ line }}</li>
           }
         </ul>

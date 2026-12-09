@@ -126,7 +126,18 @@
       "self": "Autoconsumo",
       "recommended": "Recomendado",
       "optimal": "Óptimo",
-      "data": "Datos"
+      "data": "Datos",
+      "summary": {
+        "charge": "Cargar desde la red hasta {{pct}} (≈{{kwh}} kWh, {{kw}} kW {{from}}–{{until}})",
+        "noCharge": "No cargar desde la red por la noche",
+        "noHold": "Descargar para cualquier consumo todo el día",
+        "hold": "No descargar {{windows}}",
+        "holdWindow": "{{from}}–{{until}} (red {{price}} €/kWh)",
+        "forecast": "Previsión: consumo {{load}} kWh, FV {{pv}} kWh; {{rec}} frente a {{self}} con autoconsumo ({{verdict}})",
+        "saving": "ahorro de {{eur}}",
+        "costlier": "{{eur}} más caro",
+        "same": "sin diferencia"
+      }
     }
   }
 }

@@ -14,6 +14,7 @@ import {
   RecommendationSite,
   SiteEvaluationRecord,
 } from '../../../core/types';
+import { recommendationSummary } from './recommendation-summary';
 import { Cell, DatePipe, GK_LOCALE, Icon, NumPipe, PctPipe, Table, TableColumn, Time, fmtDate, fmtNumber } from '../../../kit';
 
 const EVALUATIONS_SHOWN = 7;
@@ -106,6 +107,11 @@ export class Recommendation {
       charge: h.charge,
       title: this.hourTitle(h),
     }));
+  });
+
+  protected readonly summary = computed(() => {
+    const p = this.payload();
+    return p ? recommendationSummary(p, this.locale(), (k, params) => this.language.t(k, params)) : [];
   });
 
   protected readonly facts = computed(() => {
