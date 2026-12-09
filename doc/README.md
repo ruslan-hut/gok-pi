@@ -8,6 +8,7 @@
 | [merce5-isolation-router.md](merce5-isolation-router.md) | Merce 5: spare MikroTik to isolate the batteries, find their addresses and fix an IP conflict on site |
 | [battery-scan.md](battery-scan.md) | Finding a battery that moved: the Tools-tab sweep, range forms, two-stage probe, code map |
 | [evsys-integration.md](evsys-integration.md) | EV charger webhooks: evsys setup, charger↔battery links, override behaviour; `GET /api/site-power` for the evsys load balancer |
+| [site-recommendation.md](site-recommendation.md) | Daily battery recommendation (advice only): spot prices, PV and load forecasts, the SoC plan, the fact-vs-recommendation record, config keys and API |
 | [huawei-integration.md](huawei-integration.md) | Huawei LUNA2000B over Modbus-TCP: site, validated point table, SmartLogger dispatch registers and handover options, bring-up stages |
 | [backlog.md](backlog.md) | Open deferred items from the stability review |
 

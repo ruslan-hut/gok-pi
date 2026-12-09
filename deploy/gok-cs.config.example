@@ -34,3 +34,53 @@ email_state: "/var/lib/gok-cs/email-reports-state.json"
 charger_token: ""
 charger_links: "/var/lib/gok-cs/charger-links.json"
 charger_sessions: "/var/lib/gok-cs/charger-sessions.json"
+
+# Daily battery recommendation (advice only: nothing is written to any
+# battery or logger). One entry per agent and battery; disabled by default.
+# Tomorrow's advice is computed from compute_hour (site time) once REE has
+# published the day-ahead prices; the finished day is evaluated against
+# actual telemetry from evaluate_hour. Values below are placeholders: set
+# the site's own in /etc/gok-cs/config.yml, not here. See
+# doc/site-recommendation.md for every key and its default.
+recommendations:
+  - enabled: false
+    agent_id: "<agent-id>"
+    battery: "<battery-name>"
+    timezone: "Europe/Madrid"
+    compute_hour: 20          # local hour, retried every 15 min until prices exist
+    evaluate_hour: 1          # local hour for the previous day's evaluation
+    lookahead_hours: 12       # plan past midnight; prices repeat the day's
+    battery_model:
+      capacity_kwh: 0         # usable energy at 100 %
+      soc_min_pct: 5
+      soc_max_pct: 100
+      max_charge_kw: 0
+      max_discharge_kw: 0
+      eta_charge: 0.95
+      eta_discharge: 0.95
+      wear_eur_kwh: 0         # cost per kWh discharged
+    grid:
+      import_cap_kw: 0        # contracted import limit
+      max_charge_kw: 0        # grid → battery power; 0 = never charge from the grid
+      night_start_hour: 0     # night window for grid charging, local, [start, end)
+      night_end_hour: 7
+      charge_aux_kw: 0        # extra site load seen while grid charging
+      export_eur_kwh: 0       # value of exported energy
+    pv:                       # leave kw_per_kwm2 empty for a site without PV
+      latitude: 0
+      longitude: 0
+      tilt: 30
+      azimuth: 0              # Open-Meteo: 0 south, -90 east, 90 west
+      ac_cap_kw: 0
+      kw_per_kwm2: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]   # Jan..Dec, kW AC per kW/m²
+    price:                    # buy = tax × (k × (spot + adder) × (1 + loss) / 1000 + atr[period])
+      k: 1
+      adder_eur_mwh: 0
+      loss: 0
+      tax: 1
+      atr_eur_kwh: [0, 0, 0, 0, 0, 0]                     # P1..P6, €/kWh
+      holidays: ["01-01", "01-06", "05-01", "08-15", "10-12", "11-01", "12-06", "12-08", "12-25"]
+    load:
+      lookback_days: 28       # ≤ 90 (history retention)
+      quantile: 0.8
+      plan_with: mean         # mean | quantile
