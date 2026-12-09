@@ -101,6 +101,8 @@ type Server struct {
 	// events stores the faults the server observes (agent offline, telemetry
 	// stalled, battery unreachable) for the service API.
 	events *siteEventLog
+	// vendorAlarms records the alarms batteries report themselves (P-192).
+	vendorAlarms *vendorAlarmLog
 }
 
 func New(cfg Config, log *slog.Logger) *Server {
@@ -183,6 +185,7 @@ func New(cfg Config, log *slog.Logger) *Server {
 
 	srv.agentWatch = newAgentWatcher(store.agentIDs(), time.Now())
 	srv.events = newSiteEventLog(srv)
+	srv.vendorAlarms = newVendorAlarmLog(srv)
 
 	if rec, err := recommend.New(log, cfg.Recommendations, sessDB, prices.Client(), pvforecast.NewClient(log)); err != nil {
 		log.Error("recommendations misconfigured; disabled", slog.Any("error", err))
@@ -531,6 +534,15 @@ func (s *Server) handleAgentRoutes(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if len(segments) == 2 && segments[1] == "events" {
+		if r.Method != http.MethodGet {
+			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+			return
+		}
+		s.handleAgentEvents(w, r, agentID)
+		return
+	}
+
 	// POST only, so admin: a scan is read-only on the battery but it does put
 	// traffic on someone's LAN.
 	if len(segments) == 2 && segments[1] == "scan-battery" {
@@ -708,6 +720,7 @@ func (s *Server) unregisterAgent(ac *agentConnection) {
 	s.log.With(slog.String("agent", ac.id)).Info("agent disconnected")
 	s.agentWatch.disconnected(ac.id, time.Now())
 	s.events.agentGone(ac.id, time.Now())
+	s.vendorAlarms.agentGone(ac.id)
 	s.telemetry.Forget(ac.id)
 	s.broadcastAgentRemoved(ac.id)
 }
@@ -738,6 +751,7 @@ func (s *Server) sendCommand(agentID string, req CommandRequest) error {
 func (s *Server) onTelemetry(agentID string, snapshot TelemetrySnapshot) {
 	s.sitePower.Observe(agentID, snapshot, time.Now())
 	s.events.observeFrame(agentID, snapshot, time.Now())
+	s.vendorAlarms.observe(agentID, snapshot, time.Now())
 	if isFreshReading(snapshot) {
 		if s.sessions != nil {
 			s.sessions.OnTelemetry(agentID, snapshot)

@@ -1,6 +1,8 @@
 package observers
 
 import (
+	"gok-pi/battery/entity"
+	"slices"
 	"strconv"
 
 	"github.com/prometheus/client_golang/prometheus"
@@ -164,6 +166,7 @@ type Reading struct {
 	BatteryCharging     bool
 	OperatingMode       string
 	Status              string
+	Alarms              []entity.VendorAlarm
 }
 
 // UpdateBattery records a complete reading: it updates every Prometheus gauge and
@@ -188,6 +191,7 @@ func UpdateBattery(name string, r Reading) {
 	updateSnapshot(name, func(snapshot *Snapshot) {
 		snapshot.RSOC = r.RSOC
 		snapshot.USOC = r.USOC
+		snapshot.Alarms = slices.Clone(r.Alarms)
 		snapshot.RemainingCapacityWh = r.RemainingCapacityWh
 		snapshot.ConsumptionW = r.ConsumptionW
 		snapshot.PacTotalW = r.PacTotalW

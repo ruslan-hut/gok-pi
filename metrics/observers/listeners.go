@@ -1,6 +1,7 @@
 package observers
 
 import (
+	"gok-pi/battery/entity"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -30,6 +31,11 @@ type Snapshot struct {
 	OverrideSource    string    `json:"override_source,omitempty"`
 	OverrideDirection string    `json:"override_direction,omitempty"`
 	UpdatedAt         time.Time `json:"updated_at"`
+	// Alarms are the vendor alarms active at the last reading. Not omitempty:
+	// null (Sonnen, an older agent, a failed alarm read) says nothing about
+	// alarms, while [] says there are none, which is what ends them on the
+	// control server.
+	Alarms []entity.VendorAlarm `json:"alarms"`
 }
 
 type Listener func(Snapshot)

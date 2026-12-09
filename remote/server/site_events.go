@@ -2,13 +2,17 @@ package server
 
 import (
 	"log/slog"
+	"net/http"
+	"slices"
 	"sync"
 	"time"
+
+	"gok-pi/remote/server/sessiondb"
 )
 
 // Site events (P-188): faults the control server can see for itself, stored in
-// site_events and served as alarms by the service API. Vendor alarm words are
-// not among them: the agent does not send them.
+// site_events and served as alarms by the service API. The batteries' own
+// alarms go to the same table through vendorAlarmLog (P-192).
 const (
 	eventAgentOffline       = "agent_offline"
 	eventTelemetryStalled   = "telemetry_stalled"
@@ -141,4 +145,47 @@ func (e *siteEventLog) agentGone(agentID string, now time.Time) {
 	e.mu.Unlock()
 	e.close(agentID, "", eventTelemetryStalled, true, now)
 	e.close(agentID, "", eventBatteryUnreachable, true, now)
+}
+
+// agentEventsDefaultRange is what GET /api/agents/{id}/events covers without
+// from and to.
+const agentEventsDefaultRange = 30 * 24 * time.Hour
+
+// handleAgentEvents serves the agent's events for the Service tab: every kind,
+// vendor alarms included, that overlaps [from, to), newest first. from and to
+// are RFC 3339; the default is the last 30 days.
+func (s *Server) handleAgentEvents(w http.ResponseWriter, r *http.Request, agentID string) {
+	now := time.Now().UTC()
+	from, to := now.Add(-agentEventsDefaultRange), now.Add(time.Minute)
+	for name, dst := range map[string]*time.Time{"from": &from, "to": &to} {
+		v := r.URL.Query().Get(name)
+		if v == "" {
+			continue
+		}
+		t, err := time.Parse(time.RFC3339, v)
+		if err != nil {
+			http.Error(w, name+": want RFC 3339", http.StatusBadRequest)
+			return
+		}
+		*dst = t
+	}
+	if !from.Before(to) {
+		http.Error(w, "from must be before to", http.StatusBadRequest)
+		return
+	}
+
+	events := []sessiondb.SiteEvent{}
+	if s.db != nil {
+		got, err := s.db.QueryEvents(agentID, from, to)
+		if err != nil {
+			s.log.Error("agent events", slog.String("agent", agentID), slog.Any("error", err))
+			http.Error(w, "query failed", http.StatusInternalServerError)
+			return
+		}
+		slices.Reverse(got)
+		events = append(events, got...)
+	}
+	writeJSON(w, s.log, struct {
+		Events []sessiondb.SiteEvent `json:"events"`
+	}{events})
 }

@@ -65,6 +65,20 @@
       "freeze": "Congelar",
       "resume": "Reanudar",
       "empty": "Aún no se ha recibido ningún mensaje de estado"
+    },
+    "events": {
+      "title": "Historial de alarmas",
+      "sub": "Alarmas del equipo de la batería y fallos detectados por el servidor de control",
+      "range": "Periodo",
+      "days": "{{days}} días",
+      "refresh": "Actualizar",
+      "empty": "Sin alarmas en este periodo",
+      "active": "activa",
+      "started": "Inicio",
+      "ended": "Fin",
+      "event": "Alarma",
+      "level": "Nivel",
+      "battery": "Batería"
     }
   }
 }

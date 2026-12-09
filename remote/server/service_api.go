@@ -735,6 +735,9 @@ type svcAlarm struct {
 	Kind      string     `json:"kind"`
 	Battery   string     `json:"battery,omitempty"`
 	Detail    string     `json:"detail,omitempty"`
+	Device    string     `json:"device,omitempty"` // vendor_alarm only
+	Code      string     `json:"code,omitempty"`   // vendor_alarm only
+	Level     string     `json:"level,omitempty"`  // vendor_alarm only; empty when the vendor gives none
 	StartedAt time.Time  `json:"started_at"`
 	EndedAt   *time.Time `json:"ended_at"`
 	Active    bool       `json:"active"`
@@ -745,6 +748,7 @@ func toAlarms(events []sessiondb.SiteEvent, loc *time.Location) []svcAlarm {
 	for _, e := range events {
 		a := svcAlarm{
 			Kind: e.Kind, Battery: e.BatteryName, Detail: e.Detail,
+			Device: e.Device, Code: e.Code, Level: e.Level,
 			StartedAt: e.StartedAt.In(loc), Active: e.EndedAt == nil,
 		}
 		if e.EndedAt != nil {

@@ -65,6 +65,20 @@
       "freeze": "Freeze",
       "resume": "Resume",
       "empty": "No status messages received yet"
+    },
+    "events": {
+      "title": "Alarm history",
+      "sub": "Alarms of the battery's equipment and faults seen by the control server",
+      "range": "Period",
+      "days": "{{days}} days",
+      "refresh": "Refresh",
+      "empty": "No alarms in this period",
+      "active": "active",
+      "started": "Started",
+      "ended": "Ended",
+      "event": "Alarm",
+      "level": "Level",
+      "battery": "Battery"
     }
   }
 }

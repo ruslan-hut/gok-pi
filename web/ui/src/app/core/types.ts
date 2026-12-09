@@ -26,6 +26,34 @@ export interface TelemetrySnapshot {
   override_source?: string;
   override_direction?: string;
   updated_at: string;
+  /** Alarms the battery's own equipment reports (Huawei); null or absent when not read. */
+  alarms?: VendorAlarm[] | null;
+}
+
+/** VendorAlarm is one active alarm of the battery's equipment. */
+export interface VendorAlarm {
+  /** "SmartLogger", "ESS 5". */
+  device: string;
+  /** Vendor alarm ID, with the sub-ID where there is one: "1100-5". */
+  code: string;
+  /** major | minor | warning; absent when the vendor table gives none. */
+  level?: string;
+  name: string;
+}
+
+/** SiteEvent is one stored event: a vendor alarm or a fault the server observed. */
+export interface SiteEvent {
+  id: number;
+  agent_id: string;
+  battery?: string;
+  /** vendor_alarm | battery_unreachable | telemetry_stalled | agent_offline */
+  kind: string;
+  detail?: string;
+  device?: string;
+  code?: string;
+  level?: string;
+  started_at: string;
+  ended_at: string | null;
 }
 
 /** ChargerLink maps an evsys charging location to one battery on one agent. */

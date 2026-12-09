@@ -17,6 +17,11 @@
         {{ 'monitor.battery.manualOverride' | translate }}
       </gk-badge>
     }
+    @if (alarms().length) {
+      <gk-badge [status]="alarmStatus()" [matTooltip]="'alarm.hint' | translate">
+        <gk-icon name="warning" [size]="16" />{{ 'alarm.count' | translate: { count: alarms().length } }}
+      </gk-badge>
+    }
     @if (goalReachedToday()) {
       <gk-badge status="ok" [matTooltip]="'monitor.battery.goalHint' | translate">
         <gk-icon name="check_circle" [size]="16" />{{ 'monitor.battery.goal' | translate }}
@@ -24,6 +29,18 @@
     }
   </div>
 </div>
+
+@if (alarms().length) {
+  <ul class="alarms" [attr.aria-label]="'alarm.active' | translate">
+    @for (a of alarms(); track a.device + a.code) {
+      <li>
+        <gk-badge [status]="a.level | alarmStatus">{{ a.level | alarmLevel | translate }}</gk-badge>
+        <span class="name">{{ a.name }}</span>
+        <span class="meta">{{ a.device }} · {{ a.code }}</span>
+      </li>
+    }
+  </ul>
+}
 
 <div class="readings">
   @for (r of readings(); track r.label) {

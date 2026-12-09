@@ -498,10 +498,11 @@ shows exactly which address is unsupported, instead of failing the whole block.
 | `battery/driver/huawei/codec.go` | words ↔ values: gain, sign extension (up to I64), range checks |
 | `battery/driver/huawei/alarms.go` | all 207 alarms of the cabinet table 3-2, plus decoding |
 | `battery/driver/huawei/smartlogger.go` | 70 logger registers of SL table 2-1 (dispatch, mode, protection, plant telemetry) and 22 meter registers of SL table 2-5 |
-| `battery/driver/huawei/smartlogger_alarms.go` | all 90 alarms of SL table 2-2, with sub-IDs and causes |
+| `battery/driver/huawei/smartlogger_alarms.go` | all 90 alarms of SL table 2-2, with sub-IDs, causes and severity |
+| `battery/driver/huawei/alarm_reader.go` | reads the active alarms of the logger and every cabinet for the telemetry (P-192) |
 | `battery/driver/huawei/blocks.go` | batching reads into `0x03` requests |
 | `battery/driver/huawei/devicelist.go` | parsing the vendor device-description format |
-| `battery/driver/huawei/driver.go` | read-only `driver.Driver` for the whole array at unit 0, with the grid meter |
+| `battery/driver/huawei/driver.go` | read-only `driver.Driver` for the whole array at unit 0, with the grid meter and alarms |
 | `cmd/essprobe/` | read-only field diagnostic for cabinet, logger and meter |
 | `cmd/writeproof/` | stage 3: writes an allowlisted unit-0 register's current value back with `0x06` and `0x10` |
 
@@ -514,6 +515,13 @@ alarm bits the document assigns twice (50005 bits 13 and 14) are kept with both
 claimants, so a raised bit reports both.
 
 ### The read-only driver
+
+Alarms (P-192): every minute the driver reads the logger's alarm words and
+those of every LUNA2000B cabinet the logger's device list names (re-read
+hourly), and sends the active ones with the telemetry. The control server
+records their start and end, mails the serious ones and shows them in the UI;
+see `doc/service-api.md`, section *Vendor alarms*. Severity comes from SL
+table 2-2; table 3-2 has none, so cabinet alarms carry no level.
 
 `driver: huawei` with `url: modbus://<logger>:502` (add `?meter_unit=N` if the meter
 is not at unit 3; no token is needed). One gok battery is the ESS array behind one

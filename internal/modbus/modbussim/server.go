@@ -36,6 +36,7 @@ type Server struct {
 	regs      map[uint16]uint16
 	objects   map[uint8]string
 	unit      uint8
+	others    map[uint8]map[uint16]uint16 // further units, each with its own registers
 	requests  int
 	writes    int
 	denyWrite bool
@@ -57,6 +58,7 @@ func New(regs map[uint16]uint16) (*Server, error) {
 		ln:      ln,
 		regs:    map[uint16]uint16{},
 		objects: map[uint8]string{},
+		others:  map[uint8]map[uint16]uint16{},
 	}
 	for a, v := range regs {
 		s.regs[a] = v
@@ -106,6 +108,23 @@ func (s *Server) SetUnit(unit uint8) {
 	defer s.mu.Unlock()
 
 	s.unit = unit
+}
+
+// SetUnitWords makes unit answer as a device behind the same gateway, with a
+// register map of its own, and writes consecutive registers of it starting at
+// addr. The main unit's registers and device identification stay its own.
+func (s *Server) SetUnitWords(unit uint8, addr uint16, words []uint16) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	regs, ok := s.others[unit]
+	if !ok {
+		regs = map[uint16]uint16{}
+		s.others[unit] = regs
+	}
+	for i, w := range words {
+		regs[addr+uint16(i)] = w
+	}
 }
 
 // FailEvery makes every nth request answer "slave busy", to exercise retries.
@@ -200,8 +219,16 @@ func (s *Server) handle(unit uint8, pdu []byte) []byte {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
+	regs := s.regs
 	if unit != s.unit {
-		return nil // silence, as a gateway gives for an unknown device
+		other, ok := s.others[unit]
+		if !ok {
+			return nil // silence, as a gateway gives for an unknown device
+		}
+		if pdu[0] != funcReadHolding {
+			return []byte{pdu[0] | exceptionBit, exceptionInvalidFunction}
+		}
+		regs = other
 	}
 
 	s.requests++
@@ -212,7 +239,7 @@ func (s *Server) handle(unit uint8, pdu []byte) []byte {
 
 	switch pdu[0] {
 	case funcReadHolding:
-		return s.readHolding(pdu)
+		return s.readHolding(regs, pdu)
 	case funcReadDeviceID:
 		return s.readDeviceID(pdu)
 	case funcWriteSingle, funcWriteMultiple:
@@ -222,7 +249,7 @@ func (s *Server) handle(unit uint8, pdu []byte) []byte {
 	}
 }
 
-func (s *Server) readHolding(pdu []byte) []byte {
+func (s *Server) readHolding(regs map[uint16]uint16, pdu []byte) []byte {
 	if len(pdu) < 5 {
 		return []byte{funcReadHolding | exceptionBit, exceptionInvalidAddress}
 	}
@@ -234,7 +261,7 @@ func (s *Server) readHolding(pdu []byte) []byte {
 	out = append(out, funcReadHolding, byte(count*2))
 
 	for i := range count {
-		v, ok := s.regs[addr+i]
+		v, ok := regs[addr+i]
 		if !ok {
 			return []byte{funcReadHolding | exceptionBit, exceptionInvalidAddress}
 		}

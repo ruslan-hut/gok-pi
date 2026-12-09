@@ -7,6 +7,7 @@ import { MatTooltip } from '@angular/material/tooltip';
 import { TranslatePipe } from '@ngx-translate/core';
 import { Language } from '../../../core/language';
 import { BatteryConfig, TelemetrySnapshot } from '../../../core/types';
+import { AlarmLevelPipe, AlarmStatusPipe, isSevere } from '../alarm-level';
 import { Badge, BadgeStatus, GK_LOCALE, Icon, NO_VALUE, fmtKw, fmtKwh, fmtPct } from '../../../kit';
 import { DeviceContext } from '../device-context';
 import { Metric } from './metric';
@@ -26,7 +27,7 @@ interface Chip {
  */
 @Component({
   selector: 'gk-battery-card',
-  imports: [FormsModule, MatButtonModule, MatFormFieldModule, MatInputModule, MatTooltip, TranslatePipe, Badge, Icon, Metric],
+  imports: [FormsModule, MatButtonModule, MatFormFieldModule, MatInputModule, MatTooltip, TranslatePipe, Badge, Icon, Metric, AlarmLevelPipe, AlarmStatusPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './battery-card.html',
   styleUrl: './battery-card.css',
@@ -64,6 +65,12 @@ export class BatteryCard {
   });
 
   protected readonly live = computed(() => isLive(this.snapshot()));
+
+  /** Vendor alarms, only while the reading is live: a resent reading's list may be stale. */
+  protected readonly alarms = computed(() => (this.live() ? (this.snapshot().alarms ?? []) : []));
+  protected readonly alarmStatus = computed<BadgeStatus>(() =>
+    this.alarms().some((a) => isSevere(a.level)) ? 'fault' : 'warning',
+  );
   protected readonly mode = computed(() => operatingMode(this.snapshot().operating_mode));
 
   /** Limits from config replace the manual limits form, as before. */

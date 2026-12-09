@@ -70,15 +70,16 @@ Key packages:
 - `battery/controller` - Unified charge/discharge control loop, parameterized by direction
 - `battery/driver` - Battery driver interface and registry; drivers self-register via `init()`
 - `battery/driver/sonnen` - Sonnen battery API driver implementation
-- `battery/driver/huawei` - Huawei LUNA2000B cabinet point table, SmartLogger (unit 0) and power meter tables, codec and alarms; **no driver yet**, see `doc/huawei-integration.md`
+- `battery/driver/huawei` - Huawei LUNA2000B cabinet point table, SmartLogger (unit 0) and power meter tables, codec and alarms; read-only driver `huawei` (SoC, power, vendor alarms in the telemetry, cabinets from the logger's device list); no writes, see `doc/huawei-integration.md`
 - `battery/entity` - Shared domain types (BatteryConfig, Schedule, AgentConfig, SystemStatus) and helpers
 - `internal/modbus` - Modbus-TCP client; `Client` is read-only (`0x03`, `0x2B`), writes (`0x06`, `0x10`) only through an explicit `NewWriter`, called solely by `cmd/writeproof`; `modbussim` is its test server
 - `internal/remote/wsclient` - Agent-side WebSocket client with reconnection backoff
 - `remote/server` - Control server WebSocket handlers, config store, UI serving
 - `remote/server/email` - Brevo-backed daily/weekly/monthly email reports built from session DB + price fetcher
 - `remote/server/chargers.go` + `charger_links.go` - evsys EV charger integration: webhook receiver, charger↔battery links, active session tracking
+- `remote/server/vendor_alarms.go` - Vendor alarms from telemetry (`alarms`: null = not read, [] = none) into `site_events` as `vendor_alarm`, email on major or unlevelled starts; `GET /api/agents/<id>/events` feeds the Service tab's history
 - `remote/server/site_power.go` - `GET /api/site-power` for the evsys load balancer: latest frame per battery and grid import over the current 15-minute UTC window, webhook token, in memory
-- `remote/server/service_api.go` + `site_energy.go` + `daily_totals.go` + `site_events.go` - Read-only service API for evsys-back under `/api/svc/v1/` (own `service_token`, webhook token refused): sites, now, series, energy, sessions, alarms; `daily_totals` table kept for good (minutes are 90 days); alarms are server-observed events only; see `doc/service-api.md`
+- `remote/server/service_api.go` + `site_energy.go` + `daily_totals.go` + `site_events.go` - Read-only service API for evsys-back under `/api/svc/v1/` (own `service_token`, webhook token refused): sites, now, series, energy, sessions, alarms; `daily_totals` table kept for good (minutes are 90 days); alarms are server-observed events plus vendor alarms (`vendor_alarm`); see `doc/service-api.md`
 - `remote/server/recommend` - Daily battery recommendation per agent+battery (advice only, no writes): REE spot, Open-Meteo PV, load forecast from telemetry history, SoC plan from `electricity/planner`, next-day evaluation; see `doc/site-recommendation.md`
 - `electricity/planner`, `electricity/tariff`, `electricity/pvforecast` - Pure hourly battery model and dynamic program, 3.0TD periods and indexed price, Open-Meteo client
 - `metrics/observers` - Prometheus gauges and telemetry snapshots
@@ -132,10 +133,9 @@ Adding a new driver:
 
 The driver options in the UI must match the registered driver names in the backend.
 
-`battery/driver/huawei` is a partial exception: it carries the LUNA2000B,
-SmartLogger and meter point tables, codec and alarm definitions but implements no `driver.Driver` and calls no
-`driver.Register`, so it is data plus `cmd/essprobe`, not a working driver.
-Dispatch is planned through the SmartLogger at unit 0 (register 40381), not
+`battery/driver/huawei` is read-only: it registers `huawei` and reports SoC,
+power and vendor alarms, but every command either refuses (`ErrReadOnly`) or
+succeeds without writing. Dispatch is planned through the SmartLogger at unit 0 (register 40381), not
 per cabinet. See `doc/huawei-integration.md` for the site details, the logger
 registers, the handover options still to be decided, and the bring-up stages.
 

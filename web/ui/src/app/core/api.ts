@@ -18,6 +18,7 @@ import {
   RecommendationResponse,
   RecommendationSite,
   SessionsResponse,
+  SiteEvent,
   SiteEvaluationRecord,
 } from './types';
 
@@ -121,6 +122,14 @@ export class Api {
       }),
       'errors.loadLogs',
     );
+  }
+
+  async fetchAgentEvents(agentId: string, from?: string, to?: string): Promise<SiteEvent[]> {
+    const res = await this.call(
+      this.http.get<{ events: SiteEvent[] }>(`/api/agents/${enc(agentId)}/events`, { params: params({ from, to }) }),
+      'errors.loadEvents',
+    );
+    return res.events ?? [];
   }
 
   fetchPrices(): Promise<PricesState> {

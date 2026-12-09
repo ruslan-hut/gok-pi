@@ -1,0 +1,48 @@
+{{- /* gotype: gok-pi/remote/server/email.vendorAlarmView */ -}}
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>{{.Title}}</title>
+</head>
+<body style="margin:0;padding:24px;background:#f8fafc;font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif;color:#0f172a;">
+<div style="max-width:560px;margin:0 auto;background:#ffffff;border:1px solid #e2e8f0;border-left:4px solid #dc2626;border-radius:8px;padding:24px;">
+
+<h1 style="margin:0 0 4px 0;font-size:20px;">{{.Heading}}</h1>
+<div style="color:#475569;font-size:13px;margin-bottom:20px;">Reported by the battery's own equipment at {{.At}}.</div>
+
+<table style="width:100%;border-collapse:collapse;font-size:13px;margin-bottom:20px;">
+<tr>
+<th style="padding:8px 0;border-bottom:1px solid #e2e8f0;text-align:left;color:#64748b;font-weight:400;">Alarm</th>
+<th style="padding:8px 0;border-bottom:1px solid #e2e8f0;text-align:left;color:#64748b;font-weight:400;">Device</th>
+<th style="padding:8px 0;border-bottom:1px solid #e2e8f0;text-align:right;color:#64748b;font-weight:400;">Level</th>
+</tr>
+{{- range .Alarms}}
+<tr>
+<td style="padding:8px 8px 8px 0;border-bottom:1px solid #f1f5f9;font-weight:600;">{{.Name}} <span style="color:#64748b;font-weight:400;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;">{{.Code}}</span></td>
+<td style="padding:8px 0;border-bottom:1px solid #f1f5f9;">{{.Device}}</td>
+<td style="padding:8px 0;border-bottom:1px solid #f1f5f9;text-align:right;">{{.Level}}</td>
+</tr>
+{{- end}}
+</table>
+
+<table style="width:100%;border-collapse:collapse;font-size:13px;margin-bottom:20px;">
+<tr>
+<td style="padding:8px 0;border-bottom:1px solid #f1f5f9;color:#64748b;">Site</td>
+<td style="padding:8px 0;border-bottom:1px solid #f1f5f9;text-align:right;font-weight:600;">{{.DeviceName}}</td>
+</tr>
+<tr>
+<td style="padding:8px 0;border-bottom:1px solid #f1f5f9;color:#64748b;">Battery</td>
+<td style="padding:8px 0;border-bottom:1px solid #f1f5f9;text-align:right;">{{.Battery}}</td>
+</tr>
+<tr>
+<td style="padding:8px 0;color:#64748b;">Agent ID</td>
+<td style="padding:8px 0;text-align:right;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;">{{.AgentID}}</td>
+</tr>
+</table>
+
+<p style="margin:0;color:#64748b;font-size:12px;line-height:1.5;">One email is sent when an alarm starts; its end is recorded in the alarm history on the Service tab. Nothing is changed on the battery.</p>
+
+</div>
+</body>
+</html>

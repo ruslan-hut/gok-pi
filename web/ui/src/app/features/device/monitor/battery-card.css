@@ -27,6 +27,32 @@
   gap: 4px;
 }
 
+.alarms {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.alarms li {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  font-size: var(--text-sm);
+}
+
+.alarms .name {
+  font-weight: 600;
+}
+
+.alarms .meta {
+  color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
 .readings {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));

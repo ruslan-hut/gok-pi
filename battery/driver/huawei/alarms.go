@@ -19,8 +19,9 @@ import (
 // Alarm is one row of table 3-2: a fault identified by the vendor's alarm ID,
 // raised while Bit of the register at Addr is set.
 //
-// SubID and Cause are used only by the SmartLogger table, where one alarm ID
-// covers several causes, each on its own bit. They are zero for the cabinet.
+// SubID, Cause and Level are used only by the SmartLogger table, where one
+// alarm ID covers several causes, each on its own bit, and every alarm has a
+// severity. They are zero for the cabinet: table 3-2 gives no severity.
 type Alarm struct {
 	ID    uint16
 	SubID uint8
@@ -28,6 +29,38 @@ type Alarm struct {
 	Cause string
 	Addr  uint16
 	Bit   uint8
+	Level Level
+}
+
+// Level is the severity column of the SmartLogger alarm table.
+type Level uint8
+
+// Severities as the SmartLogger table names them. LevelUnknown is the cabinet,
+// whose table has no severity; LevelAdaptable is a DI alarm whose severity is
+// set when the DI port is configured.
+const (
+	LevelUnknown Level = iota
+	LevelMajor
+	LevelMinor
+	LevelWarning
+	LevelAdaptable
+)
+
+// String implements fmt.Stringer: "major", "minor", "warning", "adaptable", or
+// "" for an alarm without a documented severity.
+func (l Level) String() string {
+	switch l {
+	case LevelMajor:
+		return "major"
+	case LevelMinor:
+		return "minor"
+	case LevelWarning:
+		return "warning"
+	case LevelAdaptable:
+		return "adaptable"
+	default:
+		return ""
+	}
 }
 
 // Reserved reports whether the vendor left this bit undefined.

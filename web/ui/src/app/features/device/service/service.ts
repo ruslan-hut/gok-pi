@@ -6,18 +6,19 @@ import { Confirm } from '../../../core/confirm';
 import { Notify } from '../../../core/notify';
 import { Icon, NumPipe, Time } from '../../../kit';
 import { DeviceContext } from '../device-context';
+import { AlarmHistory } from './alarm-history';
 import { BatteryScan } from './battery-scan';
 import { LogViewer } from './log-viewer';
 import { StatusMessage } from './status-message';
 
 /**
  * ServicePage holds the maintenance tools: the agent process (facts and
- * restart), the battery scan, logs and the raw status frame. Everything is
+ * restart), the battery scan, the alarm history, logs and the raw status frame. Everything is
  * open; actions that change the device need a session and an online agent.
  */
 @Component({
   selector: 'gk-service',
-  imports: [MatButtonModule, TranslatePipe, Icon, NumPipe, Time, BatteryScan, LogViewer, StatusMessage],
+  imports: [MatButtonModule, TranslatePipe, Icon, NumPipe, Time, AlarmHistory, BatteryScan, LogViewer, StatusMessage],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './service.html',
   styleUrl: './service.css',

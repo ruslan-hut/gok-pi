@@ -208,5 +208,6 @@ func (p *StatusPoller) observe(status *entity.SystemStatus) {
 		BatteryCharging:     status.BatteryCharging,
 		OperatingMode:       status.OperatingMode,
 		Status:              "Connected",
+		Alarms:              status.Alarms,
 	})
 }

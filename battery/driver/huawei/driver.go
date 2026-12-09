@@ -56,6 +56,9 @@ type Driver struct {
 
 	mu   sync.Mutex
 	idle *time.Timer
+
+	alarmMu sync.Mutex // serialises alarm reads; guards alarm
+	alarm   alarmState
 }
 
 // New creates a driver from a URL of the form modbus://host:port?meter_unit=3.
@@ -111,7 +114,9 @@ func parseEndpoint(raw string) (string, uint8, error) {
 }
 
 // Status reads the array and the grid meter. A failure in either fails the whole
-// reading, because consumption is derived from both.
+// reading, because consumption is derived from both. The alarm words are read
+// on their own interval; a failure there leaves Alarms nil and the reading
+// stands.
 func (d *Driver) Status() (*entity.SystemStatus, error) {
 	d.stopIdleTimer()
 	defer d.startIdleTimer()
@@ -143,7 +148,12 @@ func (d *Driver) Status() (*entity.SystemStatus, error) {
 	pvW := wholeWatts(logger[LoggerPVActivePower.Addr])
 	feedInW := 0 - wholeWatts(meter[MeterActivePower.Addr]) // not unary minus: an idle meter must not read -0
 
+	d.alarmMu.Lock()
+	alarms := d.alarms(time.Now())
+	d.alarmMu.Unlock()
+
 	return &entity.SystemStatus{
+		Alarms:              alarms,
 		USOC:                soc,
 		RSOC:                soc,
 		RemainingCapacityWh: wholeWatts(logger[LoggerDischargeableCapacity.Addr]),

@@ -110,7 +110,8 @@
     "loadRec": "Failed to load recommendation",
     "recompute": "Recompute failed",
     "loadEvaluations": "Failed to load evaluations",
-    "forbidden": "Only an administrator can do this."
+    "forbidden": "Only an administrator can do this.",
+    "loadEvents": "Failed to load the alarm history"
   },
   "agents": {
     "disconnected": "{{name}} disconnected"
@@ -137,5 +138,22 @@
     "now": "now: {{list}}",
     "noThrottling": "no throttling now",
     "sinceBoot": "since boot: {{list}}"
+  },
+  "alarm": {
+    "count": "Alarms: {{count}}",
+    "hint": "Reported by the battery's own equipment",
+    "active": "Active alarms",
+    "level": {
+      "major": "major",
+      "minor": "minor",
+      "warning": "warning",
+      "none": "level not given"
+    },
+    "kind": {
+      "vendor_alarm": "Battery alarm",
+      "battery_unreachable": "Battery unreachable",
+      "telemetry_stalled": "Telemetry stopped",
+      "agent_offline": "Device offline"
+    }
   }
 }

@@ -141,7 +141,10 @@ Alarms that overlap the range (started before `to`, not ended before `from`).
 
 ```json
 {"alarms": [{"kind": "battery_unreachable", "battery": "ess", "detail": "Disconnected",
-             "started_at": "…", "ended_at": null, "active": true}]}
+             "started_at": "…", "ended_at": null, "active": true},
+            {"kind": "vendor_alarm", "battery": "ess", "detail": "24V Power Failure",
+             "device": "SmartLogger", "code": "1115-1", "level": "major",
+             "started_at": "…", "ended_at": "…", "active": false}]}
 ```
 
 | Kind | Opened | Closed |
@@ -149,16 +152,35 @@ Alarms that overlap the range (started before `to`, not ended before `from`).
 | `agent_offline` | the agent has been disconnected for 10 min (same moment as the email alert); `started_at` is the disconnect | the agent reconnects |
 | `telemetry_stalled` | connected, but no telemetry for 90 s | telemetry resumes, or the agent disconnects |
 | `battery_unreachable` | the battery's reads have failed for 2 min (frame status other than `Connected` or `Disabled`); `detail` is the status | a good read, the battery is disabled, or the agent disconnects |
+| `vendor_alarm` | the battery's own equipment reports the alarm (Huawei only, see below); one event per `device` + `code`; `detail` is the vendor's name | a frame that carries the alarm list without it; a disconnect ends nothing |
 
 Every 30 s the server also closes `agent_offline` for connected agents and
 `telemetry_stalled` for agents that are not stalled, which repairs an open that
 raced with a reconnect.
 
-They are stored in `site_events` (SQLite, no expiry). **Vendor alarms are not
-here.** The Huawei driver has the alarm tables (`battery/driver/huawei/alarms.go`)
-but the agent does not read or send alarm words, and Sonnen exposes none we
-read. Carrying them needs an agent change: read the alarm registers, add them to
-the telemetry frame, store them as events of their own kind.
+They are stored in `site_events` (SQLite, no expiry).
+
+### Vendor alarms (P-192)
+
+The Huawei driver reads the alarm words every minute, read-only: SmartLogger
+50000–50007 at unit 0 (table SL 2-2) and the 52 alarm words of every LUNA2000B
+cabinet (table 3-2). The cabinets' units come from the logger's device list
+(`0x2B`, unit 0), re-read hourly. Reserved bits are dropped.
+
+The frame carries them as `alarms`: `[]` means none are active; `null` means
+they were not read (Sonnen, an agent older than P-192, a failed alarm read, a
+battery that could not be read), and changes nothing on the server.
+
+| Field | Values |
+|---|---|
+| `device` | `SmartLogger`, `ESS <unit>` |
+| `code` | vendor alarm ID, with the sub-ID for the logger: `3116`, `1100-5` |
+| `level` | `major`, `minor`, `warning` from table SL 2-2; DI custom alarms (Adaptable) are `warning`; empty for the cabinet, whose table has no severity |
+
+The start of a `major` alarm, or of one without a level (every cabinet alarm,
+owner's decision 2026-12-09), is mailed to the agent's recipients subscribed
+to `alerts`: one email per frame, listing what started; the same alarm is not
+mailed again within an hour.
 
 ## Daily totals
 
@@ -203,4 +225,6 @@ is worth a note here.
 | `remote/server/site_energy.go` | energy from minute buckets and daily rows, interval grid, local days |
 | `remote/server/daily_totals.go` | backfill at start and nightly recompute |
 | `remote/server/site_events.go` | turning state transitions into alarms |
+| `remote/server/vendor_alarms.go` | vendor alarms from telemetry: start, end, email |
+| `battery/driver/huawei/alarm_reader.go` | reading the alarm words and the cabinets |
 | `remote/server/sessiondb/daily.go`, `events.go` | `daily_totals`, `site_events` |

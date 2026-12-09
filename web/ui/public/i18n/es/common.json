@@ -110,7 +110,8 @@
     "loadRec": "No se pudo cargar la recomendación",
     "recompute": "El recálculo ha fallado",
     "loadEvaluations": "No se pudieron cargar las evaluaciones",
-    "forbidden": "Solo un administrador puede hacer esto."
+    "forbidden": "Solo un administrador puede hacer esto.",
+    "loadEvents": "No se pudo cargar el historial de alarmas"
   },
   "agents": {
     "disconnected": "{{name}} desconectado"
@@ -137,5 +138,22 @@
     "now": "ahora: {{list}}",
     "noThrottling": "sin limitación ahora",
     "sinceBoot": "desde el arranque: {{list}}"
+  },
+  "alarm": {
+    "count": "Alarmas: {{count}}",
+    "hint": "Notificadas por el propio equipo de la batería",
+    "active": "Alarmas activas",
+    "level": {
+      "major": "grave",
+      "minor": "leve",
+      "warning": "aviso",
+      "none": "nivel no indicado"
+    },
+    "kind": {
+      "vendor_alarm": "Alarma de batería",
+      "battery_unreachable": "Batería inaccesible",
+      "telemetry_stalled": "Telemetría detenida",
+      "agent_offline": "Dispositivo desconectado"
+    }
   }
 }

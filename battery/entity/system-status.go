@@ -36,6 +36,10 @@ type SystemStatus struct {
 	Ubat                      float64     `json:"Ubat"`
 	DischargeNotAllowed       bool        `json:"dischargeNotAllowed"`
 	GeneratorAutostart        bool        `json:"generator_autostart"`
+
+	// Alarms are the vendor alarms active at this reading. Nil means the driver
+	// did not read them (Sonnen, or a failed alarm read); empty means none.
+	Alarms []VendorAlarm `json:"-"`
 }
 
 func ParseSystemStatus(body []byte) (*SystemStatus, error) {
