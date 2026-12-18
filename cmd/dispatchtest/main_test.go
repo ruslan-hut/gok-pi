@@ -274,3 +274,39 @@ func TestParseRefuses(t *testing.T) {
 		})
 	}
 }
+
+func TestDroppedSentinelFallsBackToZero(t *testing.T) {
+	srv := newLogger(t)
+	var (
+		mu     sync.Mutex
+		stored = map[uint16]uint16{}
+	)
+	srv.OnWrite(func(addr, value uint16) uint16 {
+		// The logger keeps the last setpoint (+10 kW) instead of taking the sentinel.
+		switch {
+		case addr == 40381 && value == 0x7FFF:
+			value = 0
+		case addr == 40382 && value == 0xFFFF:
+			value = 100
+		}
+		mu.Lock()
+		defer mu.Unlock()
+		stored[addr] = value
+
+		return value
+	})
+
+	out, _, err := runLogger(t, srv, "-power", "10", "-yes")
+
+	if err == nil {
+		t.Fatalf("run() error = nil, want the failed restore reported\n%s", out)
+	}
+	if !strings.Contains(out, "wrote 0 kW instead") {
+		t.Errorf("output missing the fallback\n%s", out)
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if got := []uint16{stored[40381], stored[40382]}; !slices.Equal(got, []uint16{0, 0}) {
+		t.Errorf("40381 after the run = %04X, want 0 kW", got)
+	}
+}

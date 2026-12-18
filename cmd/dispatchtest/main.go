@@ -313,17 +313,7 @@ func restore(ctx context.Context, out io.Writer, c *modbus.Client, w *modbus.Wri
 	var errs []error
 
 	if setpoint {
-		err := w.WriteMultipleRegisters(ctx, loggerUnit, setpointReg.Addr, origSetpoint)
-		if err != nil {
-			errs = append(errs, fmt.Errorf("restore %s: %w", setpointReg, err))
-			zero, _ := setpointReg.Encode(0)
-			if err := w.WriteMultipleRegisters(ctx, loggerUnit, setpointReg.Addr, zero); err != nil {
-				errs = append(errs, fmt.Errorf("fallback %s = 0: %w; set it by hand", setpointReg, err))
-			} else {
-				fmt.Fprintf(out, "restore of %s failed, wrote 0 kW instead\n", setpointReg)
-			}
-		}
-		errs = append(errs, verify(ctx, out, c, setpointReg, origSetpoint))
+		errs = append(errs, restoreSetpoint(ctx, out, c, w, origSetpoint))
 	}
 
 	if method {
@@ -334,6 +324,29 @@ func restore(ctx context.Context, out io.Writer, c *modbus.Client, w *modbus.Wri
 	}
 
 	return errors.Join(errs...)
+}
+
+// restoreSetpoint writes the original setpoint back and reads it back. If the
+// write fails or the read-back differs, for instance because the logger
+// silently drops the "not set" sentinel, it writes 0 kW, so that no power order
+// is left behind.
+func restoreSetpoint(ctx context.Context, out io.Writer, c *modbus.Client, w *modbus.Writer, orig []uint16) error {
+	err := w.WriteMultipleRegisters(ctx, loggerUnit, setpointReg.Addr, orig)
+	if err == nil {
+		if err = verify(ctx, out, c, setpointReg, orig); err == nil {
+			return nil
+		}
+	} else {
+		err = fmt.Errorf("restore %s: %w", setpointReg, err)
+	}
+
+	zero, _ := setpointReg.Encode(0)
+	if zerr := w.WriteMultipleRegisters(ctx, loggerUnit, setpointReg.Addr, zero); zerr != nil {
+		return errors.Join(err, fmt.Errorf("fallback %s = 0: %w; set it by hand", setpointReg, zerr))
+	}
+	fmt.Fprintf(out, "restore of %s failed, wrote 0 kW instead\n", setpointReg)
+
+	return errors.Join(err, verify(ctx, out, c, setpointReg, zero))
 }
 
 func verify(ctx context.Context, out io.Writer, c *modbus.Client, reg huawei.Register, want []uint16) error {
