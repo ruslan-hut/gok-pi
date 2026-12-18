@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/csv"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -16,11 +17,34 @@ import (
 	"gok-pi/internal/modbus/modbussim"
 )
 
-const meterUnit = 3
+const (
+	meterUnit = 3
+	ack       = "-" + ackFlag
+)
 
 func init() {
 	tick = 20 * time.Millisecond
-	settle = 60 * time.Millisecond
+}
+
+// methodWrites returns the writes of 41889 in got.
+func methodWrites(got []write) []write {
+	var ws []write
+	for _, w := range got {
+		if w.addr == 41889 {
+			ws = append(ws, w)
+		}
+	}
+
+	return ws
+}
+
+// wantRollback checks that the rollback block was printed twice: before and
+// after the tail.
+func wantRollback(t *testing.T, out string) {
+	t.Helper()
+	if n := strings.Count(out, rollback); n != 2 {
+		t.Errorf("rollback block printed %d times, want 2\n%s", n, out)
+	}
 }
 
 // newLogger seeds a simulator with the logged registers as the Pedernoso logger
@@ -148,7 +172,7 @@ func TestSetpointIsRefreshedAndRestored(t *testing.T) {
 	srv := newLogger(t)
 	writes := record(srv)
 
-	out, rows, err := runLogger(t, srv, "-power", "-10", "-yes")
+	out, rows, err := runLogger(t, srv, "-power", "-10", "-yes", ack)
 
 	if err != nil {
 		t.Fatalf("run() error = %v\n%s", err, out)
@@ -171,6 +195,10 @@ func TestSetpointIsRefreshedAndRestored(t *testing.T) {
 	if !strings.Contains(out, "restored ESS active power setpoint (kW)@40381 = unset") {
 		t.Errorf("output missing the restore\n%s", out)
 	}
+	if ws := methodWrites(got); ws != nil {
+		t.Errorf("41889 written: %v", ws)
+	}
+	wantRollback(t, out)
 	if got := phases(rows); !slices.Equal(got, []string{"write", "after"}) {
 		t.Errorf("phases = %v, want [write after]", got)
 	}
@@ -179,21 +207,29 @@ func TestSetpointIsRefreshedAndRestored(t *testing.T) {
 	}
 }
 
-func TestMethodSwitchedAndRestored(t *testing.T) {
+func TestMethodWrittenOnlyAtStart(t *testing.T) {
 	srv := newLogger(t)
 	writes := record(srv)
 
-	out, _, err := runLogger(t, srv, "-method", "4", "-power", "-10", "-yes")
+	out, _, err := runLogger(t, srv, "-method", "4", "-power", "-10", "-yes", ack)
 
-	if err != nil {
-		t.Fatalf("run() error = %v\n%s", err, out)
+	// 41889 is left at 4, so the run must fail and tell the operator.
+	if err == nil || !strings.Contains(err.Error(), "41889 = 4") {
+		t.Fatalf("run() error = %v, want 41889 = 4 at the end reported\n%s", err, out)
 	}
 	got := writes()
 	if got[0] != (write{41889, huawei.ControlModeRemote}) {
 		t.Errorf("first write = %v, want 41889 = 4", got[0])
 	}
-	if tail := got[len(got)-3:]; !slices.Equal(tail, []write{{41889, huawei.ControlModeLimitedPower}, {40381, 0x7FFF}, {40382, 0xFFFF}}) {
-		t.Errorf("restore writes = %v, want 41889 back to 6, then the setpoint", tail)
+	if ws := methodWrites(got); len(ws) != 1 {
+		t.Errorf("41889 writes = %v, want only the one at the start", ws)
+	}
+	if tail := got[len(got)-2:]; !slices.Equal(tail, []write{{40381, 0x7FFF}, {40382, 0xFFFF}}) {
+		t.Errorf("last writes = %v, want the setpoint restored", tail)
+	}
+	wantRollback(t, out)
+	if !strings.Contains(out, "final: 41889 = 4, 40737 = 6; before the run 41889 = 6") {
+		t.Errorf("output missing the final read\n%s", out)
 	}
 }
 
@@ -201,7 +237,7 @@ func TestStopWritesKeepsReading(t *testing.T) {
 	srv := newLogger(t)
 	writes := record(srv)
 
-	out, rows, err := runLogger(t, srv, "-power", "10", "-stop-writes-after", "60ms", "-yes")
+	out, rows, err := runLogger(t, srv, "-power", "10", "-stop-writes-after", "60ms", "-yes", ack)
 
 	if err != nil {
 		t.Fatalf("run() error = %v\n%s", err, out)
@@ -223,31 +259,34 @@ func TestStopWritesKeepsReading(t *testing.T) {
 
 func TestInterruptRestores(t *testing.T) {
 	srv := newLogger(t)
+	writes := record(srv)
 	ctx, cancel := context.WithTimeout(context.Background(), 70*time.Millisecond)
 	defer cancel()
 	var out bytes.Buffer
 	logPath := filepath.Join(t.TempDir(), "run.csv")
 
-	err := run(ctx, context.Background(), []string{"-addr", srv.Addr(), "-log", logPath, "-power", "10", "-method", "4", "-tail", "60ms", "-yes"}, &out)
+	err := run(ctx, context.Background(), []string{"-addr", srv.Addr(), "-log", logPath, "-power", "10", "-method", "4", "-tail", "60ms", "-yes", ack}, &out)
 
-	if err != nil && !strings.Contains(err.Error(), "context deadline exceeded") {
-		t.Fatalf("run() error = %v\n%s", err, out.String())
+	if err == nil || !strings.Contains(err.Error(), "41889 = 4") {
+		t.Fatalf("run() error = %v, want 41889 = 4 at the end reported\n%s", err, out.String())
 	}
-	if !strings.Contains(out.String(), "wrote Active power control method@41889 = 6") ||
-		!strings.Contains(out.String(), "read back 41889 = 6, 40737 = 6") ||
-		!strings.Contains(out.String(), "restored ESS active power setpoint (kW)@40381 = unset") {
-		t.Errorf("an interrupted run must restore both registers\n%s", out.String())
+	if ws := methodWrites(writes()); !slices.Equal(ws, []write{{41889, huawei.ControlModeRemote}}) {
+		t.Errorf("41889 writes = %v, want only the 4 at the start", ws)
+	}
+	if !strings.Contains(out.String(), "restored ESS active power setpoint (kW)@40381 = unset") {
+		t.Errorf("an interrupted run must restore 40381\n%s", out.String())
 	}
 	if !strings.Contains(out.String(), "after") {
 		t.Errorf("an interrupted run must still tail\n%s", out.String())
 	}
+	wantRollback(t, out.String())
 }
 
 func TestDeniedWrite(t *testing.T) {
 	srv := newLogger(t)
 	srv.DenyWrites(true)
 
-	_, _, err := runLogger(t, srv, "-power", "10", "-yes")
+	_, _, err := runLogger(t, srv, "-power", "10", "-yes", ack)
 
 	if err == nil || !strings.Contains(err.Error(), "whitelist") {
 		t.Errorf("run() error = %v, want a whitelist hint", err)
@@ -268,7 +307,9 @@ func TestParseRefuses(t *testing.T) {
 		{"too long", []string{"-addr", "x", "-power", "1", "-duration", "31m"}, "-duration"},
 		{"stop without power", []string{"-addr", "x", "-method", "4", "-stop-writes-after", "10s"}, "needs -power"},
 		{"stop after the end", []string{"-addr", "x", "-power", "1", "-stop-writes-after", "120s"}, "inside -duration"},
-		{"unknown final method", []string{"-addr", "x", "-final-method", "5"}, "allowed"},
+		{"final method is gone", []string{"-addr", "x", "-final-method", "6"}, "-final-method"},
+		{"yes without the acknowledgement", []string{"-addr", "x", "-power", "10", "-yes"}, ackFlag},
+		{"method with yes without the acknowledgement", []string{"-addr", "x", "-method", "4", "-yes"}, ackFlag},
 		{"negative tail", []string{"-addr", "x", "-tail", "-1s"}, "-tail"},
 	}
 
@@ -303,7 +344,7 @@ func TestDroppedSentinelFallsBackToZero(t *testing.T) {
 		return value
 	})
 
-	out, _, err := runLogger(t, srv, "-power", "10", "-yes")
+	out, _, err := runLogger(t, srv, "-power", "10", "-yes", ack)
 
 	if err == nil {
 		t.Fatalf("run() error = nil, want the failed restore reported\n%s", out)
@@ -320,35 +361,20 @@ func TestDroppedSentinelFallsBackToZero(t *testing.T) {
 
 // t2Logger rehearses the SmartLogger as T2 (2026-12-18) found it: the first
 // write of 40381 moves 41889 and 40737 from 6 to 4 by itself, and in mode 4 it
-// answers 0x04 to both 0x7FFFFFFF and 0 kW on 40381. Setting 41889 back to 6
-// brings 40737 along and, if clearsSetpoint, leaves 40381 unset again, as the
-// UI switch did. refuseSentinel keeps refusing the sentinel and 0 kW in any
-// mode; refuseMethod answers 0x04 to every 41889 write.
-type t2Logger struct {
-	clearsSetpoint bool
-	refuseSentinel bool
-	refuseMethod   bool
-}
+// answers 0x04 to both 0x7FFFFFFF and 0 kW on 40381.
+type t2Logger struct{}
 
-func (l t2Logger) install(srv *modbussim.Server) {
+func (t2Logger) install(srv *modbussim.Server) {
 	srv.Intercept(func(addr uint16, values []uint16, regs map[uint16]uint16) byte {
-		switch addr {
-		case 40381:
-			restoring := slices.Equal(values, []uint16{0x7FFF, 0xFFFF}) || slices.Equal(values, []uint16{0, 0})
-			if restoring && (regs[41889] == huawei.ControlModeRemote || l.refuseSentinel) {
-				return 0x04
-			}
-			if !restoring && regs[41889] != huawei.ControlModeRemote {
-				regs[41889], regs[40737] = huawei.ControlModeRemote, huawei.ControlModeRemote
-			}
-		case 41889:
-			if l.refuseMethod {
-				return 0x04
-			}
-			regs[40737] = values[0]
-			if l.clearsSetpoint && values[0] == huawei.ControlModeLimitedPower {
-				regs[40381], regs[40382] = 0x7FFF, 0xFFFF
-			}
+		if addr != 40381 {
+			return 0
+		}
+		restoring := slices.Equal(values, []uint16{0x7FFF, 0xFFFF}) || slices.Equal(values, []uint16{0, 0})
+		if restoring && regs[41889] == huawei.ControlModeRemote {
+			return 0x04
+		}
+		if !restoring {
+			regs[41889], regs[40737] = huawei.ControlModeRemote, huawei.ControlModeRemote
 		}
 
 		return 0
@@ -357,116 +383,132 @@ func (l t2Logger) install(srv *modbussim.Server) {
 
 func TestLoggerSwitchesMethodByItself(t *testing.T) {
 	srv := newLogger(t)
-	t2Logger{clearsSetpoint: true}.install(srv)
+	t2Logger{}.install(srv)
 	writes := record(srv)
 
-	out, rows, err := runLogger(t, srv, "-power", "10", "-yes")
+	out, rows, err := runLogger(t, srv, "-power", "10", "-yes", ack)
 
-	if err != nil {
-		t.Fatalf("run() error = %v\n%s", err, out)
+	// In mode 4 the logger refuses the sentinel and 0 kW, and 41889 stays at
+	// 4: both are reported, and 41889 is not touched.
+	if err == nil || !strings.Contains(err.Error(), "41889 = 4") || !strings.Contains(err.Error(), "slave node failure") {
+		t.Fatalf("run() error = %v, want the refused restore and 41889 = 4 reported\n%s", err, out)
 	}
-	got := writes()
-	// 41889 back to 6, and no restore of 40381: the switch cleared it.
-	if last := got[len(got)-1]; last != (write{41889, huawei.ControlModeLimitedPower}) {
-		t.Errorf("last write = %v, want 41889 back to 6", last)
+	if ws := methodWrites(writes()); ws != nil {
+		t.Errorf("41889 written: %v", ws)
 	}
-	if slices.Contains(got, write{40381, 0x7FFF}) {
-		t.Errorf("sentinel written although 40381 already read unset: %v", got[len(got)-3:])
-	}
-	for _, s := range []string{"41889 = 4 (remote communication scheduling), the run ends in 6", "read back 41889 = 6, 40737 = 6", "40381 = unset already"} {
+	for _, s := range []string{"trying 0 kW", "41889 = 4, 40737 = 4 (not written back by dispatchtest)", "final: 41889 = 4"} {
 		if !strings.Contains(out, s) {
 			t.Errorf("output missing %q\n%s", s, out)
 		}
 	}
+	wantRollback(t, out)
 	if got := phases(rows); !slices.Equal(got, []string{"write", "after"}) {
 		t.Errorf("phases = %v, want [write after]", got)
 	}
 	if r := rows[1]; r[9] != "41889=4" || r[10] != "40737=4" {
 		t.Errorf("first sample = %v, want the logger in mode 4", r)
 	}
-	if r := rows[len(rows)-1]; r[2] != "after" || r[3] != "40381=unset" || r[9] != "41889=6" || r[10] != "40737=6" {
-		t.Errorf("last sample = %v, want 40381 unset and mode 6", r)
-	}
 }
 
-func TestRefusedSentinelStillRestoresMethod(t *testing.T) {
+// TestUIRollbackDuringTail rehearses the owner rolling back in the web UI
+// while the tail runs: 41889 back at its value before the run clears the exit
+// status.
+func TestUIRollbackDuringTail(t *testing.T) {
 	srv := newLogger(t)
-	t2Logger{refuseSentinel: true}.install(srv)
+	srv.Intercept(func(addr uint16, values []uint16, regs map[uint16]uint16) byte {
+		if addr == 40381 && !slices.Equal(values, []uint16{0x7FFF, 0xFFFF}) {
+			regs[41889], regs[40737] = huawei.ControlModeRemote, huawei.ControlModeRemote
+		}
 
-	out, rows, err := runLogger(t, srv, "-power", "10", "-yes")
+		return 0
+	})
+	go func() {
+		time.Sleep(300 * time.Millisecond) // inside the tail: 200 ms run, 400 ms tail
+		srv.Set(41889, huawei.ControlModeLimitedPower)
+		srv.Set(40737, huawei.ControlModeLimitedPower)
+	}()
 
-	if err == nil || !strings.Contains(err.Error(), "slave node failure") {
-		t.Fatalf("run() error = %v, want the 0x04 reported\n%s", err, out)
+	out, _, err := runLogger(t, srv, "-power", "10", "-tail", "400ms", "-yes", ack)
+
+	if err != nil {
+		t.Fatalf("run() error = %v\n%s", err, out)
 	}
-	for _, s := range []string{"read back 41889 = 6, 40737 = 6", "trying 0 kW", "fallback", "by hand", "RESTORE INCOMPLETE"} {
+	if !strings.Contains(out, "41889 = 4, 40737 = 4 (not written back by dispatchtest)") ||
+		!strings.Contains(out, "final: 41889 = 6, 40737 = 6") {
+		t.Errorf("output missing mode 4 after the run and 6 at the end\n%s", out)
+	}
+	wantRollback(t, out)
+}
+
+func TestTailWarnsOnDischargeAndExport(t *testing.T) {
+	srv := newLogger(t)
+	srv.SetWords(30014, []uint16{0x0001, 0x1D28})                // +73 kW: discharging
+	srv.SetUnitWords(meterUnit, 32278, []uint16{0xFFFE, 0x8CE8}) // -95 kW: exporting
+
+	out, rows, err := runLogger(t, srv, "-power", "-10", "-yes", ack)
+
+	if err != nil {
+		t.Fatalf("run() error = %v\n%s", err, out)
+	}
+	var after int
+	for _, r := range rows[1:] {
+		if r[2] == "after" {
+			after++
+		}
+	}
+	if n := strings.Count(out, "WARNING 2"); n != after || n == 0 {
+		t.Errorf("%d WARNING lines, want one per tail sample (%d)\n%s", n, after, out)
+	}
+	for _, s := range []string{"ESS discharging 73kW (30014 > +20 kW)", "exporting 95kW to the grid (32278 < -20 kW)",
+		fmt.Sprintf("WARNING: %d samples in the tail", after)} {
 		if !strings.Contains(out, s) {
 			t.Errorf("output missing %q\n%s", s, out)
 		}
 	}
-	if r := rows[len(rows)-1]; r[2] != "after" || r[3] != "40381=10kW" || r[9] != "41889=6" {
-		t.Errorf("last sample = %v, want the tail to show 41889 = 6 and the stuck 10 kW", r)
+	// Not during the write phase.
+	if i, j := strings.Index(out, "WARNING"), strings.Index(out, "after:"); i < j {
+		t.Errorf("WARNING before the tail\n%s", out)
 	}
 }
 
-func TestRefusedMethodStillRestoresSetpoint(t *testing.T) {
+func TestYesNeedsAcknowledgement(t *testing.T) {
 	srv := newLogger(t)
-	srv.Set(41889, huawei.ControlModeRemote) // as the logger left it in T2
-	srv.Set(40737, huawei.ControlModeRemote)
-	srv.Intercept(func(addr uint16, _ []uint16, _ map[uint16]uint16) byte {
-		if addr == 41889 {
+
+	_, rows, err := runLogger(t, srv, "-power", "10", "-yes")
+
+	if err == nil || !strings.Contains(err.Error(), ackFlag) {
+		t.Errorf("run() error = %v, want -%s asked for", err, ackFlag)
+	}
+	if rows != nil {
+		t.Errorf("refused run wrote a log: %v", rows)
+	}
+	if n := srv.Requests(); n != 0 {
+		t.Errorf("simulator saw %d requests, want 0", n)
+	}
+}
+
+func TestRefusedSentinel(t *testing.T) {
+	srv := newLogger(t)
+	srv.Intercept(func(addr uint16, values []uint16, _ map[uint16]uint16) byte {
+		if addr == 40381 && (slices.Equal(values, []uint16{0x7FFF, 0xFFFF}) || slices.Equal(values, []uint16{0, 0})) {
 			return 0x04
 		}
 
 		return 0
 	})
-	writes := record(srv)
 
-	out, _, err := runLogger(t, srv, "-power", "10", "-final-method", "6", "-yes")
+	out, rows, err := runLogger(t, srv, "-power", "10", "-yes", ack)
 
-	if err == nil || !strings.Contains(err.Error(), "41889") {
-		t.Fatalf("run() error = %v, want the failed 41889 restore\n%s", err, out)
+	if err == nil || !strings.Contains(err.Error(), "slave node failure") {
+		t.Fatalf("run() error = %v, want the 0x04 reported\n%s", err, out)
 	}
-	got := writes()
-	if tail := got[len(got)-2:]; !slices.Equal(tail, []write{{40381, 0x7FFF}, {40382, 0xFFFF}}) {
-		t.Errorf("last write = %v, want the setpoint restored after the failed 41889", tail)
-	}
-	if !strings.Contains(out, "Active Power Control → Export Limitation") {
-		t.Errorf("output missing the hand instruction\n%s", out)
-	}
-}
-
-func TestFinalMethod(t *testing.T) {
-	srv := newLogger(t)
-	srv.Set(41889, huawei.ControlModeRemote)
-	srv.Set(40737, huawei.ControlModeRemote)
-	srv.Intercept(func(addr uint16, values []uint16, regs map[uint16]uint16) byte {
-		if addr == 41889 {
-			regs[40737] = values[0]
+	for _, s := range []string{"trying 0 kW", "fallback", "FAILED"} {
+		if !strings.Contains(out, s) {
+			t.Errorf("output missing %q\n%s", s, out)
 		}
-
-		return 0
-	})
-
-	out, _, err := runLogger(t, srv, "-power", "10", "-final-method", "6", "-yes")
-
-	if err != nil {
-		t.Fatalf("run() error = %v\n%s", err, out)
 	}
-	if !strings.Contains(out, "read back 41889 = 6, 40737 = 6") {
-		t.Errorf("output missing 41889 = 6 at the end\n%s", out)
-	}
-}
-
-func TestFinalMethodOutsideAllowlistRefused(t *testing.T) {
-	srv := newLogger(t)
-	srv.Set(41889, huawei.ControlModeNoLimit)
-
-	_, _, err := runLogger(t, srv, "-power", "10", "-yes")
-
-	if err == nil || !strings.Contains(err.Error(), "-final-method") {
-		t.Errorf("run() error = %v, want -final-method asked for", err)
-	}
-	if n := srv.Writes(); n != 0 {
-		t.Errorf("simulator saw %d writes, want 0", n)
+	wantRollback(t, out)
+	if r := rows[len(rows)-1]; r[2] != "after" || r[3] != "40381=10kW" || r[9] != "41889=6" {
+		t.Errorf("last sample = %v, want the tail to show the stuck 10 kW", r)
 	}
 }

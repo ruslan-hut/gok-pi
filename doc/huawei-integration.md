@@ -618,23 +618,36 @@ alarms (table 3-2), and working status.
    the logger took 40381 = +10 kW from self-consumption and executed it for the
    full 120 s, switching itself to mode 4 to do so (see 2).
 2. **The 41889 enum.** It reads 6 next to 40737 = 6 (2026-09-28), so the values
-   look shared. Still to confirm with Huawei: that writing 4 / 6 switches the mode
-   the way the UI does. T2 (2026-12-18): the first write of 40381 switched
-   41889 and 40737 from 6 to 4 by itself, `dispatchtest` had not written 41889.
-   At the end, in mode 4, the logger answered `0x04` (slave node failure) to both
+   look shared. Does writing 4 / 6 switch the mode the way the UI does? **No**
+   (2026-12-18). T2 (+10 kW): the first write of 40381 switched 41889 and 40737
+   from 6 to 4 by itself, `dispatchtest` had not written 41889. At the end, in
+   mode 4, the logger answered `0x04` (slave node failure) to both
    `0x7FFFFFFF` and 0 kW on 40381; 40381 read 10 kW, about 20 s later 0, ESS
-   0 kW, and the plant stayed in mode 4 (no export limitation, no
-   self-consumption) until the owner set Active Power Control → Export
-   Limitation and Battery → Maximum self-consumption in the web UI. Then
-   41889 = 40737 = 6 and 40381 read unset again on its own. `dispatchtest` now
-   sets 41889 back first, then 40381.
+   0 kW, and the plant stayed in mode 4 until the owner set Active Power Control
+   → Export Limitation and Battery → Maximum self-consumption in the web UI.
+   Then 41889 = 40737 = 6 and 40381 read unset again on its own. The −10 kW run
+   (`dispatchtest` a741be8) again moved 41889 to 4 on the first 40381 write
+   (40737 stayed 6). At the end `dispatchtest` wrote 41889 = 6; 41889 and 40737
+   read 6 and 40381 unset again on its own, yet from 22:29:16Z, 1–5 s after
+   that write, the ESS discharged about 73 kW with about 95 kW export (1 s peak
+   128 kW, above the 99 kW limit) for about 2 min, until the owner reselected
+   Battery → Maximum self-consumption in the web UI; see
+   [the incident](#incident-2026-12-18). So writing 41889 does not restore the
+   battery working mode, and the register the UI changes for *Maximum
+   self-consumption* is not known. `dispatchtest` no longer writes 41889 at the
+   end of a run. Next: find that register by diffing `essprobe dump -all`
+   before and after a mode change in the UI (read-only).
 3. **Keepalive semantics of the 3.0 s timer.** Does it count any request, or only
    dispatch writes? gok's controller sends a setpoint only when it changes, so a
    driver on this path needs its own refresh loop (≤ 1 s) either way. The
    fallback must also be seen to work (stop writing → ESS power to 0 within about
-   3 s) before any unattended use.
+   3 s) before any unattended use. **Partly answered**
+   (2026-12-18): in mode 4 the ESS goes to 0 once the writes stop (T2, about
+   20 s), but it does not return to self-consumption; that takes the UI.
+   The 3.0 s figure and what counts as keepalive are still open.
 4. **Sign of 40381.** Inferred as negative = charge; settled only by the first
-   write. **Plus = discharge**, confirmed in T2 (2026-12-18, +10 kW). The
+   write. **Confirmed both ways** (2026-12-18): plus = discharge (T2, +10 kW),
+   minus = charge (−10 kW, charging 9.97 kW). The
    read-only registers are settled while charging (2026-09-28): 40392 and
    30014 negative = charge, 40507 positive = charge. Discharge confirmed: 40392
    and 40507 on 2026-11-03, 30014 on 2026-11-24.
@@ -699,39 +712,63 @@ setpoint do not depend on a VPN session. Start with a small discharge
 (≤ 10 kW), in a window with no EV sessions.
 
 `dispatchtest` runs the stage 4 tests. It writes only 40381 and 41889, at unit
-0, caps the setpoint at ±20 kW, rewrites it every second and stops on its own
+0; 41889 only when `-method` is given, once, at the start, never at the end. It
+caps the setpoint at ±20 kW, rewrites it every second and stops on its own
 after `-duration` (120 s by default, 30 min at most), on Ctrl-C/SIGTERM or on an
 error. Every second it logs 40381, 40738, 40392, 30014, 40515, meter 32278,
 41889 and 40737 to a CSV. Without `-yes` it reads and prints the plan; with
-neither `-power` nor `-method` it only logs.
+neither `-power` nor `-method` it only logs. `-yes` is refused without
+`-i-know-rollback-is-ui-only`.
 
-The logger moves 41889 and 40737 to 4 by itself on the first 40381 write (T2),
-so the end of every run that wrote anything does not depend on what
-`dispatchtest` wrote:
+**The rollback is in the web UI only.** The logger moves 41889 (and sometimes
+40737) to 4 by itself on the first 40381 write, and writing 41889 back does not
+restore the battery working mode (open question 2). The end of every run that
+wrote anything:
 
 1. the setpoint is no longer written;
-2. if 41889 differs from `-final-method` (default: the value read before the
-   run, 6 in practice; only 4 or 6), it is written, and 41889 and 40737 are read
-   back;
-3. 40381 is read; only if it was written and does not hold its value from before
+2. 40381 is read; only if it was written and does not hold its value from before
    the run (`0x7FFFFFFF`, "unset") is that written back, and if that fails, 0 kW.
-   A failed step 2 does not skip step 3;
+   In mode 4 the logger refused both in T2; the failure is reported;
+3. a block is printed: *Roll back in the web UI now: Active Power Control →
+   Export Limitation, Battery → Maximum self-consumption; then check
+   41889/40737 = 6, 40381 unset, ESS not discharging to grid*;
 4. reading goes on into the same CSV for `-tail` (30 s by default, phase
-   `after`), to see whether the ESS returns to self-consumption. A second Ctrl-C
-   ends it.
+   `after`), with a `WARNING` line for every second in which 30014 > +20 kW
+   (ESS discharging) or 32278 < −20 kW (export). A second Ctrl-C ends it;
+5. 41889 and 40737 are read once more and the block is printed again. The exit
+   status is non-zero if 41889 then differs from its value before the run, or
+   if any step failed.
 
-Each failure is printed with what to set by hand in the web UI (Active Power
-Control → Export Limitation, Battery → Maximum self-consumption), and the exit
-status is non-zero.
+So the operator rolls back in the UI while the tail runs, and the tail shows
+whether the plant came back.
 
 ```bash
 go build -o dispatchtest ./cmd/dispatchtest
 ./dispatchtest -addr 10.0.80.91:502                                   # log only
-./dispatchtest -addr 10.0.80.91:502 -power 10 -yes                    # Q1, Q4: +10 kW for 120 s, 41889 back to 6, 30 s tail
-./dispatchtest -addr 10.0.80.91:502 -power 10 -stop-writes-after 60s -yes   # Q3: stop writing, keep reading
-./dispatchtest -addr 10.0.80.91:502 -method 4 -power -10 -yes         # Q2: 41889 = 4, back to 6 after
-./dispatchtest -addr 10.0.80.91:502 -power 10 -final-method 6 -tail 2m -yes   # start from 4, end in 6, watch 2 min
+./dispatchtest -addr 10.0.80.91:502 -power 10                         # dry run: reads, prints the plan
+./dispatchtest -addr 10.0.80.91:502 -power 10 -tail 3m -yes -i-know-rollback-is-ui-only   # +10 kW for 120 s, then roll back in the UI
+./dispatchtest -addr 10.0.80.91:502 -power 10 -stop-writes-after 60s -tail 3m -yes -i-know-rollback-is-ui-only   # Q3
 ```
+
+Do not run it again with writes until the battery working-mode register is
+known (open question 2).
+
+### Incident 2026-12-18
+
+−10 kW run with `dispatchtest` a741be8 (`-power -10 -yes`; before: 41889 =
+40737 = 6, 40381 unset, battery in *Maximum self-consumption* set in the UI).
+The setpoint ran as asked (charging 9.97 kW). At the end `dispatchtest` wrote
+41889 = 6 and read back 41889 = 40737 = 6, 40381 unset. From 22:29:16Z, 1–5 s
+after that write, the ESS discharged about 73 kW and the site exported about
+95 kW (1 s peak 128 kW, above the 99 kW export limit), while 40738 kept
+reading −10 kW. It lasted about 2 min, until the owner reselected Battery →
+Maximum self-consumption in the web UI (Export Limitation was already on);
+then ESS about 1 kW, grid about 0. Logs on the Pi: `t2-plus10.csv`,
+`t2-after.csv`, `t2-minus10.csv`. Since then `dispatchtest` never writes 41889
+at the end of a run (P-257).
+
+Next step: find the battery working-mode register by diffing `essprobe dump
+-all` before and after a mode change in the UI (read-only).
 
 ## Adding control to the driver later
 

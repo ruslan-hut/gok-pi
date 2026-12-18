@@ -3,39 +3,46 @@
 // setpoint on 40381, optionally after switching the active power control method
 // on 41889, and logs what the plant does once a second.
 //
-// Only 40381 and 41889 can be written, always at unit 0. The setpoint is capped
-// at ±20 kW and rewritten every second until the run ends; the run ends on its
-// own after -duration (120 s by default), on Ctrl-C or SIGTERM, or on an error.
+// Only 40381 and 41889 can be written, always at unit 0. 41889 is written only
+// when -method is given, once, at the start. The setpoint is capped at ±20 kW
+// and rewritten every second until the run ends; the run ends on its own after
+// -duration (120 s by default), on Ctrl-C or SIGTERM, or on an error.
 // -stop-writes-after stops writing the setpoint part-way while still reading
 // every second, to see what the logger's communication timer does with a client
 // that only reads (open question 3).
 //
-// The logger switches 41889 and 40737 to 4 by itself on the first write of
-// 40381 (T2, 2026-12-18), so the end of a run that wrote anything does not
-// depend on what dispatchtest wrote:
+// The rollback is in the logger's web UI only. dispatchtest never writes 41889
+// at the end of a run: at ELP on 2026-12-18, 1-5 s after it wrote 41889 = 6 to
+// end a run, the ESS discharged about 73 kW and the site exported about 95 kW
+// for two minutes, until the owner reselected Battery → Maximum
+// self-consumption in the web UI. Writing 41889 does not restore the battery
+// working mode, and the register the UI changes for it is not known yet. So the
+// end of a run that wrote anything is:
 //
 //  1. the setpoint is no longer written;
-//  2. 41889 is set to -final-method (default: the value it read before the run)
-//     if it reads anything else, and 41889 and 40737 are read back;
-//  3. 40381 is read and, if it was written in the run and differs from its value
-//     before the run ("unset" in practice), written back; if that fails, 0 kW;
-//  4. reading and logging go on for -tail (30 s by default, phase "after"), to
-//     see whether the ESS returns to self-consumption. A second Ctrl-C ends it.
-//
-// A failure in step 2 does not skip step 3. Every failure is printed with what to
-// set by hand in the logger's web UI, and the exit status is non-zero.
+//  2. 40381 is read and, if it was written in the run and differs from its value
+//     before the run ("unset" in practice), written back; if that fails, 0 kW
+//     (in mode 4 the logger refused both in T2, which is reported);
+//  3. the rollback block is printed: what to set in the web UI and what to
+//     check after;
+//  4. reading and logging go on for -tail (30 s by default, phase "after"),
+//     with a WARNING line for every second the ESS discharges more than 20 kW
+//     (30014) or the site exports more than 20 kW (32278). A second Ctrl-C ends
+//     it;
+//  5. 41889 and 40737 are read once more and the rollback block printed again.
+//     The exit status is non-zero if 41889 then differs from its value before
+//     the run, or if any step failed.
 //
 // Without -yes it reads the registers, prints the plan and writes nothing.
-// With neither -power nor -method it only logs, and needs no -yes.
+// -yes also needs -i-know-rollback-is-ui-only. With neither -power nor -method
+// it only logs, and needs neither.
 //
 // Usage:
 //
 //	dispatchtest -addr 10.0.80.91:502                              # log only
 //	dispatchtest -addr 10.0.80.91:502 -power 10                    # dry run
-//	dispatchtest -addr 10.0.80.91:502 -power 10 -yes               # T2: +10 kW for 120 s, back to the 41889 read before
-//	dispatchtest -addr 10.0.80.91:502 -power 10 -stop-writes-after 60s -yes   # T3
-//	dispatchtest -addr 10.0.80.91:502 -method 4 -power -10 -yes    # T4
-//	dispatchtest -addr 10.0.80.91:502 -power 10 -final-method 6 -tail 2m -yes
+//	dispatchtest -addr 10.0.80.91:502 -power 10 -yes -i-know-rollback-is-ui-only   # +10 kW for 120 s
+//	dispatchtest -addr 10.0.80.91:502 -power 10 -stop-writes-after 60s -tail 2m -yes -i-know-rollback-is-ui-only
 package main
 
 import (
@@ -67,38 +74,36 @@ const (
 	// maxDuration caps a run, so a forgotten terminal cannot hold a setpoint
 	// for long. It caps -tail too.
 	maxDuration = 30 * time.Minute
-	// restoreTimeout bounds each step of the restore, which runs after ctx may
-	// have ended; the 41889 and the 40381 step get one each, so a hang in the
-	// first does not starve the second.
+	// restoreTimeout bounds the 40381 restore and the final read of 41889,
+	// which run after ctx may have ended.
 	restoreTimeout = 20 * time.Second
+	// warnKW is the ESS discharge (30014) and grid export (32278) beyond which
+	// the tail prints a WARNING line.
+	warnKW = 20
+	// ackFlag must come with -yes.
+	ackFlag = "i-know-rollback-is-ui-only"
 )
 
 // setpointReg and methodReg are the only registers dispatchtest writes;
-// modeReg (40737) is read back next to methodReg.
+// modeReg (40737) is read next to methodReg.
 var (
 	setpointReg = huawei.LoggerESSActivePowerSetpoint
 	methodReg   = huawei.LoggerActivePowerControlMethod
 	modeReg     = huawei.LoggerActivePowerControlMode
+	essFastReg  = huawei.LoggerESSActivePowerFast
+	meterReg    = huawei.MeterActivePower
 )
 
-// methods are the values -method and -final-method accept for 41889, and the
-// only ones the restore writes.
+// methods are the values -method accepts for 41889.
 var methods = []uint16{huawei.ControlModeRemote, huawei.ControlModeLimitedPower}
 
-// uiNames are the names the logger's web UI gives the methods, for the
-// "set it by hand" messages.
-var uiNames = map[uint16]string{
-	huawei.ControlModeRemote:       "Remote communication scheduling",
-	huawei.ControlModeLimitedPower: "Export Limitation",
-}
+// rollback is the instruction printed at the end of every run that wrote
+// anything.
+const rollback = "Roll back in the web UI now: Active Power Control → Export Limitation, Battery → Maximum self-consumption; " +
+	"then check 41889/40737 = 6, 40381 unset, ESS not discharging to grid"
 
-var (
-	// tick is the setpoint refresh and logging period; tests shorten it.
-	tick = time.Second
-	// settle is how long the restore waits for 41889 and 40737 to read the
-	// final method; tests shorten it.
-	settle = 5 * time.Second
-)
+// tick is the setpoint refresh and logging period; tests shorten it.
+var tick = time.Second
 
 type probe struct {
 	reg  huawei.Register
@@ -130,18 +135,18 @@ func main() {
 }
 
 type options struct {
-	addr        string
-	meterUnit   uint8
-	power       float64
-	hasPower    bool
-	method      uint16
-	finalMethod uint16
-	duration    time.Duration
-	stopAfter   time.Duration
-	tail        time.Duration
-	logPath     string
-	timeout     time.Duration
-	yes         bool
+	addr      string
+	meterUnit uint8
+	power     float64
+	hasPower  bool
+	method    uint16
+	duration  time.Duration
+	stopAfter time.Duration
+	tail      time.Duration
+	logPath   string
+	timeout   time.Duration
+	yes       bool
+	ack       bool
 }
 
 func (o options) writes() bool { return o.hasPower || o.method != 0 }
@@ -150,11 +155,10 @@ func parse(args []string, out io.Writer) (options, error) {
 	fs := flag.NewFlagSet("dispatchtest", flag.ContinueOnError)
 	fs.SetOutput(out)
 	var (
-		o           options
-		power       = fs.String("power", "", fmt.Sprintf("ESS setpoint for 40381 in kW, |p| ≤ %d; empty: no setpoint", maxPowerKW))
-		method      = fs.Uint("method", 0, fmt.Sprintf("value to write to 41889 for the run, one of %v; 0: leave it", methods))
-		finalMethod = fs.Uint("final-method", 0, fmt.Sprintf("value 41889 must hold when the run ends, one of %v; 0: the value read before the run", methods))
-		meterUnit   = fs.Uint("meter-unit", 3, "unit id of the grid meter (32278)")
+		o         options
+		power     = fs.String("power", "", fmt.Sprintf("ESS setpoint for 40381 in kW, |p| ≤ %d; empty: no setpoint", maxPowerKW))
+		method    = fs.Uint("method", 0, fmt.Sprintf("value to write to 41889 once at the start, one of %v; 0: leave it. Never written back at the end: roll back in the web UI", methods))
+		meterUnit = fs.Uint("meter-unit", 3, "unit id of the grid meter (32278)")
 	)
 	fs.StringVar(&o.addr, "addr", "", "SmartLogger endpoint as host:port")
 	fs.DurationVar(&o.duration, "duration", 120*time.Second, "run length; the restore follows it (max "+maxDuration.String()+")")
@@ -162,7 +166,9 @@ func parse(args []string, out io.Writer) (options, error) {
 	fs.DurationVar(&o.tail, "tail", 30*time.Second, "keep reading and logging this long after the restore (phase \"after\"); 0: stop at once")
 	fs.StringVar(&o.logPath, "log", "", "CSV log path (default dispatchtest-<UTC time>.csv)")
 	fs.DurationVar(&o.timeout, "timeout", 5*time.Second, "per-request timeout")
-	fs.BoolVar(&o.yes, "yes", false, "perform the writes; without it a run with -power or -method is a dry run")
+	fs.BoolVar(&o.yes, "yes", false, "perform the writes; without it a run with -power or -method is a dry run; needs -"+ackFlag)
+	fs.BoolVar(&o.ack, ackFlag, false, "required with -yes: dispatchtest does not restore the battery working mode, "+
+		"the rollback is Active Power Control → Export Limitation and Battery → Maximum self-consumption in the web UI, by hand, right after the run")
 	if err := fs.Parse(args); err != nil {
 		return o, err
 	}
@@ -192,11 +198,10 @@ func parse(args []string, out io.Writer) (options, error) {
 		}
 		o.method = uint16(*method)
 	}
-	if *finalMethod != 0 {
-		if *finalMethod > math.MaxUint16 || !slices.Contains(methods, uint16(*finalMethod)) {
-			return o, fmt.Errorf("-final-method %d: allowed %v", *finalMethod, methods)
-		}
-		o.finalMethod = uint16(*finalMethod)
+	if o.yes && !o.ack {
+		return o, fmt.Errorf("-yes needs -%s: dispatchtest does not restore the battery working mode "+
+			"(writing 41889 = 6 at the end of a run made the ESS discharge 73 kW at ELP on 2026-12-18); "+
+			"be ready to roll back in the web UI right after the run", ackFlag)
 	}
 
 	if o.duration < tick || o.duration > maxDuration {
@@ -251,14 +256,8 @@ func run(ctx, tailCtx context.Context, args []string, out io.Writer) (err error)
 	fmt.Fprintf(out, "before: %s = %s (words %04X), %s = %s (words %04X)\n",
 		setpointReg, describe(setpointReg, origSetpoint), origSetpoint,
 		methodReg, describe(methodReg, origMethod), origMethod)
-	fmt.Fprintln(out, "now:   ", strings.Join(sample(ctx, c, probes), "  "))
-
-	if o.finalMethod == 0 {
-		o.finalMethod = origMethod[0]
-	}
-	if o.writes() && !slices.Contains(methods, o.finalMethod) {
-		return fmt.Errorf("%s reads %d before the run, which the restore may not write (allowed %v); pass -final-method", methodReg, origMethod[0], methods)
-	}
+	now, _ := readProbes(ctx, c, probes)
+	fmt.Fprintln(out, "now:   ", strings.Join(now, "  "))
 
 	var setpoint []uint16
 	if o.hasPower {
@@ -267,7 +266,7 @@ func run(ctx, tailCtx context.Context, args []string, out io.Writer) (err error)
 		}
 	}
 
-	fmt.Fprintln(out, "plan:  ", describePlan(o))
+	fmt.Fprintln(out, "plan:  ", describePlan(o, origMethod[0]))
 	if o.writes() && !o.yes {
 		fmt.Fprintln(out, "dry run: nothing written; rerun with -yes")
 
@@ -300,13 +299,15 @@ func run(ctx, tailCtx context.Context, args []string, out io.Writer) (err error)
 	w := modbus.NewWriter(c)
 	var touchedSetpoint bool
 	defer func() {
-		rerr := restore(out, c, w, o.finalMethod, touchedSetpoint, origSetpoint)
-		if rerr != nil {
-			fmt.Fprintf(out, "RESTORE INCOMPLETE. Set the plant back by hand in the SmartLogger web UI: "+
-				"Active Power Control → %s, Battery → Maximum self-consumption; then check that %d reads %d, %d reads %d and %d reads unset.\n",
-				uiName(o.finalMethod), methodReg.Addr, o.finalMethod, modeReg.Addr, o.finalMethod, setpointReg.Addr)
+		rerr := restore(out, c, w, touchedSetpoint, origSetpoint)
+		printRollback(out)
+		terr := l.tail(tailCtx, o.tail)
+		merr := checkMethod(out, c, origMethod[0])
+		printRollback(out)
+		if l.warnings > 0 {
+			fmt.Fprintf(out, "WARNING: %d samples in the tail above %d kW discharge or export\n", l.warnings, warnKW)
 		}
-		err = errors.Join(err, rerr, l.tail(tailCtx, o.tail))
+		err = errors.Join(err, rerr, terr, merr)
 	}()
 
 	if o.method != 0 {
@@ -333,16 +334,17 @@ func run(ctx, tailCtx context.Context, args []string, out io.Writer) (err error)
 
 // logger samples the probes into the CSV and onto out.
 type logger struct {
-	out    io.Writer
-	csv    *csv.Writer
-	c      *modbus.Client
-	probes []probe
-	start  time.Time
+	out      io.Writer
+	csv      *csv.Writer
+	c        *modbus.Client
+	probes   []probe
+	start    time.Time
+	warnings int // tail samples above warnKW discharge or export
 }
 
 func (l *logger) sample(ctx context.Context, phase string) error {
 	elapsed := time.Since(l.start)
-	values := sample(ctx, l.c, l.probes)
+	values, kw := readProbes(ctx, l.c, l.probes)
 	row := append([]string{time.Now().UTC().Format("2006-01-02T15:04:05.000Z"), fmt.Sprintf("%.1f", elapsed.Seconds()), phase}, values...)
 	if err := l.csv.Write(row); err != nil {
 		return err
@@ -353,7 +355,29 @@ func (l *logger) sample(ctx context.Context, phase string) error {
 	}
 	fmt.Fprintf(l.out, "%6.1fs %-7s %s\n", elapsed.Seconds(), phase, strings.Join(values, "  "))
 
+	if phase == "after" {
+		if w := warning(kw); w != "" {
+			l.warnings++
+			fmt.Fprintf(l.out, "WARNING %s: %s; roll back in the web UI now\n", time.Now().UTC().Format("15:04:05Z"), w)
+		}
+	}
+
 	return nil
+}
+
+// warning describes a sample in which the ESS discharges more than warnKW
+// (30014 > +warnKW) or the site exports more than warnKW (32278 < -warnKW),
+// or returns "".
+func warning(kw map[uint16]float64) string {
+	var ws []string
+	if v, ok := kw[essFastReg.Addr]; ok && v > warnKW {
+		ws = append(ws, fmt.Sprintf("ESS discharging %gkW (%d > +%d kW)", v, essFastReg.Addr, warnKW))
+	}
+	if v, ok := kw[meterReg.Addr]; ok && v < -warnKW {
+		ws = append(ws, fmt.Sprintf("exporting %gkW to the grid (%d < -%d kW)", -v, meterReg.Addr, warnKW))
+	}
+
+	return strings.Join(ws, ", ")
 }
 
 // loop samples every tick until o.duration has passed or ctx ends, writing the
@@ -421,21 +445,12 @@ func (l *logger) tail(ctx context.Context, d time.Duration) error {
 	}
 }
 
-// restore leaves the plant in finalMethod and the setpoint as it was before the
-// run. 41889 comes first, since the logger moved it to 4 by itself and the
-// setpoint may not be restorable until it is back. Each step has its own
-// timeout, and a failure in the first does not skip the second.
-func restore(out io.Writer, c *modbus.Client, w *modbus.Writer, finalMethod uint16, touchedSetpoint bool, origSetpoint []uint16) error {
-	fmt.Fprintln(out, "restore:")
+// restore puts 40381 back as it was before the run, if the run wrote it, and
+// reads 41889 and 40737. It never writes 41889: see the package comment.
+func restore(out io.Writer, c *modbus.Client, w *modbus.Writer, touchedSetpoint bool, origSetpoint []uint16) error {
+	fmt.Fprintln(out, "end of run: setpoint no longer written")
 
 	ctx, cancel := context.WithTimeout(context.Background(), restoreTimeout)
-	merr := restoreMethod(ctx, out, c, w, finalMethod)
-	cancel()
-	if merr != nil {
-		fmt.Fprintf(out, "FAILED: %v\n  set it by hand in the web UI: Active Power Control → %s\n", merr, uiName(finalMethod))
-	}
-
-	ctx, cancel = context.WithTimeout(context.Background(), restoreTimeout)
 	defer cancel()
 	var serr error
 	if touchedSetpoint {
@@ -447,52 +462,49 @@ func restore(out io.Writer, c *modbus.Client, w *modbus.Writer, finalMethod uint
 		}
 	}
 	if serr != nil {
-		fmt.Fprintf(out, "FAILED: %v\n  set it by hand in the web UI: Battery → Maximum self-consumption, Active Power Control → %s\n", serr, uiName(finalMethod))
+		fmt.Fprintf(out, "FAILED: %v\n", serr)
+	}
+	if method, mode, err := readMethod(ctx, c); err == nil {
+		fmt.Fprintf(out, "%d = %d, %d = %d (not written back by dispatchtest)\n", methodReg.Addr, method, modeReg.Addr, mode)
 	}
 
-	return errors.Join(merr, serr)
+	return serr
 }
 
-// restoreMethod writes final to 41889 unless it already reads so, then waits
-// up to settle for 41889 and 40737 both to read it.
-func restoreMethod(ctx context.Context, out io.Writer, c *modbus.Client, w *modbus.Writer, final uint16) error {
-	cur, err := c.ReadHoldingRegisters(ctx, loggerUnit, methodReg.Addr, methodReg.Words())
-	switch {
-	case err != nil:
-		fmt.Fprintf(out, "read %s: %v; writing %d anyway\n", methodReg, err, final)
-	case cur[0] == final:
-		fmt.Fprintf(out, "%s = %d (%s) already\n", methodReg, final, huawei.ControlModeName(final))
-	default:
-		fmt.Fprintf(out, "%s = %d (%s), the run ends in %d\n", methodReg, cur[0], huawei.ControlModeName(cur[0]), final)
+// checkMethod reads 41889 and 40737 at the very end and fails unless 41889
+// holds its value from before the run.
+func checkMethod(out io.Writer, c *modbus.Client, orig uint16) error {
+	ctx, cancel := context.WithTimeout(context.Background(), restoreTimeout)
+	defer cancel()
+	method, mode, err := readMethod(ctx, c)
+	if err != nil {
+		return fmt.Errorf("final read of %d and %d: %w", methodReg.Addr, modeReg.Addr, err)
 	}
-	if err != nil || cur[0] != final {
-		if err := w.WriteMultipleRegisters(ctx, loggerUnit, methodReg.Addr, []uint16{final}); err != nil {
-			return fmt.Errorf("write %s = %d: %w%s", methodReg, final, err, hint(err))
-		}
-		fmt.Fprintf(out, "wrote %s = %d (%s)\n", methodReg, final, huawei.ControlModeName(final))
+	fmt.Fprintf(out, "final: %d = %d, %d = %d; before the run %d = %d\n", methodReg.Addr, method, modeReg.Addr, mode, methodReg.Addr, orig)
+	if method != orig {
+		return fmt.Errorf("%d = %d (%s) at the end, %d before the run: roll back in the web UI",
+			methodReg.Addr, method, huawei.ControlModeName(method), orig)
 	}
 
-	deadline := time.Now().Add(settle)
-	for {
-		method, merr := c.ReadHoldingRegisters(ctx, loggerUnit, methodReg.Addr, methodReg.Words())
-		mode, perr := c.ReadHoldingRegisters(ctx, loggerUnit, modeReg.Addr, modeReg.Words())
-		ok := merr == nil && perr == nil && method[0] == final && mode[0] == final
-		if ok || time.Now().After(deadline) || ctx.Err() != nil {
-			if err := errors.Join(merr, perr); err != nil {
-				return fmt.Errorf("read back %d and %d: %w", methodReg.Addr, modeReg.Addr, err)
-			}
-			fmt.Fprintf(out, "read back %d = %d, %d = %d\n", methodReg.Addr, method[0], modeReg.Addr, mode[0])
-			if !ok {
-				return fmt.Errorf("%d = %d and %d = %d after the restore, want %d (%s)", methodReg.Addr, method[0], modeReg.Addr, mode[0], final, huawei.ControlModeName(final))
-			}
+	return nil
+}
 
-			return nil
-		}
-		select {
-		case <-ctx.Done():
-		case <-time.After(tick):
-		}
+func readMethod(ctx context.Context, c *modbus.Client) (method, mode uint16, err error) {
+	m, merr := c.ReadHoldingRegisters(ctx, loggerUnit, methodReg.Addr, methodReg.Words())
+	p, perr := c.ReadHoldingRegisters(ctx, loggerUnit, modeReg.Addr, modeReg.Words())
+	if err := errors.Join(merr, perr); err != nil {
+		return 0, 0, err
 	}
+
+	return m[0], p[0], nil
+}
+
+func printRollback(out io.Writer) {
+	bar := strings.Repeat("=", 78)
+	fmt.Fprintf(out, "%s\n%s\n"+
+		"dispatchtest does not restore the battery working mode: writing 41889 is not the UI rollback\n"+
+		"(ELP 2026-12-18: 73 kW discharge, 95 kW export after 41889 = 6 was written over Modbus).\n%s\n",
+		bar, rollback, bar)
 }
 
 // restoreSetpoint reads 40381 and, unless it already holds orig ("unset" in
@@ -543,18 +555,12 @@ func verify(ctx context.Context, out io.Writer, c *modbus.Client, reg huawei.Reg
 	return nil
 }
 
-func uiName(method uint16) string {
-	if s, ok := uiNames[method]; ok {
-		return s
-	}
-
-	return huawei.ControlModeName(method)
-}
-
-// sample reads every probe once. A failed read shows as "err" so a run keeps
-// logging through a transient error.
-func sample(ctx context.Context, c *modbus.Client, probes []probe) []string {
-	values := make([]string, len(probes))
+// readProbes reads every probe once. A failed read shows as "err" so a run
+// keeps logging through a transient error. kw holds the decoded value of every
+// probe that read and was set, by address.
+func readProbes(ctx context.Context, c *modbus.Client, probes []probe) (values []string, kw map[uint16]float64) {
+	values = make([]string, len(probes))
+	kw = make(map[uint16]float64, len(probes))
 	for i, p := range probes {
 		words, err := c.ReadHoldingRegisters(ctx, p.unit, p.reg.Addr, p.reg.Words())
 		if err != nil {
@@ -562,9 +568,14 @@ func sample(ctx context.Context, c *modbus.Client, probes []probe) []string {
 			continue
 		}
 		values[i] = fmt.Sprintf("%d=%s", p.reg.Addr, describe(p.reg, words))
+		if raw, err := p.reg.DecodeRaw(words); err == nil && !p.reg.Unset(raw) {
+			if v, err := p.reg.Decode(words); err == nil {
+				kw[p.reg.Addr] = v
+			}
+		}
 	}
 
-	return values
+	return values, kw
 }
 
 func describe(reg huawei.Register, words []uint16) string {
@@ -591,7 +602,7 @@ func columnName(reg huawei.Register) string {
 	return fmt.Sprintf("%d_%s", reg.Addr, reg.Unit)
 }
 
-func describePlan(o options) string {
+func describePlan(o options, origMethod uint16) string {
 	if !o.writes() {
 		return fmt.Sprintf("log only for %s, no writes", o.duration)
 	}
@@ -607,11 +618,11 @@ func describePlan(o options) string {
 		}
 		steps = append(steps, s)
 	}
-	steps = append(steps, fmt.Sprintf("after %s: %s = %d (%s), then %s back to its value before the run if written", o.duration,
-		methodReg, o.finalMethod, huawei.ControlModeName(o.finalMethod), setpointReg))
+	steps = append(steps, fmt.Sprintf("after %s: %s back to its value before the run if written", o.duration, setpointReg))
 	if o.tail > 0 {
 		steps = append(steps, fmt.Sprintf("then read for %s more", o.tail))
 	}
+	steps = append(steps, fmt.Sprintf("%d is NOT written back (now %d): you roll back in the web UI right after the run", methodReg.Addr, origMethod))
 
 	return strings.Join(steps, "; ")
 }
