@@ -11,6 +11,8 @@ PLAN.md
 /.build/
 .log
 /essprobe
+/dispatchtest
+dispatchtest-*.csv
 .DS_Store
 .env.*
 *.log

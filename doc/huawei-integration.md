@@ -556,7 +556,7 @@ are stored per minute in `telemetry_history`: `production_avg_w`, `grid_avg_w`,
 The guarantee is therefore **no call sites**, not "no code": a binary that
 never calls `NewWriter` cannot alter equipment state. `essprobe` does not call
 it, which is what keeps it safe to run against a site in production service.
-The only caller today is `cmd/writeproof`; check with
+The only callers today are `cmd/writeproof` and `cmd/dispatchtest`; check with
 `grep -rn 'modbus.NewWriter' --include='*.go' .` before trusting a binary as
 read-only. 40381 is an I32, so dispatch needs `0x10`. `0x06` alone cannot write it.
 
@@ -686,6 +686,23 @@ to 0. Until then, and for production in any case, run it from a Pi on the site
 LAN (added to the Modbus TCP whitelist) so that a multi-day recording and a live
 setpoint do not depend on a VPN session. Start with a small discharge
 (≤ 10 kW), in a window with no EV sessions.
+
+`dispatchtest` runs the stage 4 tests. It writes only 40381 and 41889, at unit
+0, caps the setpoint at ±20 kW, rewrites it every second and stops on its own
+after `-duration` (120 s by default, 30 min at most) or on Ctrl-C. At the end it
+writes back the words both registers held before the run, `0x7FFFFFFF`
+included, and reads them back; a setpoint it cannot restore is set to 0. Every
+second it logs 40381, 40738, 40392, 30014, 40515, meter 32278, 41889 and 40737
+to a CSV. Without `-yes` it reads and prints the plan; with neither `-power`
+nor `-method` it only logs.
+
+```bash
+go build -o dispatchtest ./cmd/dispatchtest
+./dispatchtest -addr 10.0.80.91:502                                   # log only
+./dispatchtest -addr 10.0.80.91:502 -power 10 -yes                    # Q1, Q4: +10 kW for 120 s
+./dispatchtest -addr 10.0.80.91:502 -power 10 -stop-writes-after 60s -yes   # Q3: stop writing, keep reading
+./dispatchtest -addr 10.0.80.91:502 -method 4 -power -10 -yes         # Q2: 41889 = 4, back to 6 after
+```
 
 ## Adding control to the driver later
 
