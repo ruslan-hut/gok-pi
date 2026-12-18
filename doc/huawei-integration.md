@@ -614,17 +614,28 @@ alarms (table 3-2), and working status.
 
 1. **Does 40381 act while the battery working mode is *Maximum
    self-consumption*?** This decides between options B and A/C. Ask Huawei or the
-   installer first. Otherwise test it in stage 4.
+   installer first. Otherwise test it in stage 4. **Yes** (T2, 2026-12-18):
+   the logger took 40381 = +10 kW from self-consumption and executed it for the
+   full 120 s, switching itself to mode 4 to do so (see 2).
 2. **The 41889 enum.** It reads 6 next to 40737 = 6 (2026-09-28), so the values
    look shared. Still to confirm with Huawei: that writing 4 / 6 switches the mode
-   the way the UI does.
+   the way the UI does. T2 (2026-12-18): the first write of 40381 switched
+   41889 and 40737 from 6 to 4 by itself, `dispatchtest` had not written 41889.
+   At the end, in mode 4, the logger answered `0x04` (slave node failure) to both
+   `0x7FFFFFFF` and 0 kW on 40381; 40381 read 10 kW, about 20 s later 0, ESS
+   0 kW, and the plant stayed in mode 4 (no export limitation, no
+   self-consumption) until the owner set Active Power Control → Export
+   Limitation and Battery → Maximum self-consumption in the web UI. Then
+   41889 = 40737 = 6 and 40381 read unset again on its own. `dispatchtest` now
+   sets 41889 back first, then 40381.
 3. **Keepalive semantics of the 3.0 s timer.** Does it count any request, or only
    dispatch writes? gok's controller sends a setpoint only when it changes, so a
    driver on this path needs its own refresh loop (≤ 1 s) either way. The
    fallback must also be seen to work (stop writing → ESS power to 0 within about
    3 s) before any unattended use.
 4. **Sign of 40381.** Inferred as negative = charge; settled only by the first
-   write. The read-only registers are settled while charging (2026-09-28): 40392 and
+   write. **Plus = discharge**, confirmed in T2 (2026-12-18, +10 kW). The
+   read-only registers are settled while charging (2026-09-28): 40392 and
    30014 negative = charge, 40507 positive = charge. Discharge confirmed: 40392
    and 40507 on 2026-11-03, 30014 on 2026-11-24.
 5. **Grid limits** if dispatch is taken over: the 99 kW feed-in cap (a static
@@ -689,19 +700,37 @@ setpoint do not depend on a VPN session. Start with a small discharge
 
 `dispatchtest` runs the stage 4 tests. It writes only 40381 and 41889, at unit
 0, caps the setpoint at ±20 kW, rewrites it every second and stops on its own
-after `-duration` (120 s by default, 30 min at most) or on Ctrl-C. At the end it
-writes back the words both registers held before the run, `0x7FFFFFFF`
-included, and reads them back; a setpoint it cannot restore is set to 0. Every
-second it logs 40381, 40738, 40392, 30014, 40515, meter 32278, 41889 and 40737
-to a CSV. Without `-yes` it reads and prints the plan; with neither `-power`
-nor `-method` it only logs.
+after `-duration` (120 s by default, 30 min at most), on Ctrl-C/SIGTERM or on an
+error. Every second it logs 40381, 40738, 40392, 30014, 40515, meter 32278,
+41889 and 40737 to a CSV. Without `-yes` it reads and prints the plan; with
+neither `-power` nor `-method` it only logs.
+
+The logger moves 41889 and 40737 to 4 by itself on the first 40381 write (T2),
+so the end of every run that wrote anything does not depend on what
+`dispatchtest` wrote:
+
+1. the setpoint is no longer written;
+2. if 41889 differs from `-final-method` (default: the value read before the
+   run, 6 in practice; only 4 or 6), it is written, and 41889 and 40737 are read
+   back;
+3. 40381 is read; only if it was written and does not hold its value from before
+   the run (`0x7FFFFFFF`, "unset") is that written back, and if that fails, 0 kW.
+   A failed step 2 does not skip step 3;
+4. reading goes on into the same CSV for `-tail` (30 s by default, phase
+   `after`), to see whether the ESS returns to self-consumption. A second Ctrl-C
+   ends it.
+
+Each failure is printed with what to set by hand in the web UI (Active Power
+Control → Export Limitation, Battery → Maximum self-consumption), and the exit
+status is non-zero.
 
 ```bash
 go build -o dispatchtest ./cmd/dispatchtest
 ./dispatchtest -addr 10.0.80.91:502                                   # log only
-./dispatchtest -addr 10.0.80.91:502 -power 10 -yes                    # Q1, Q4: +10 kW for 120 s
+./dispatchtest -addr 10.0.80.91:502 -power 10 -yes                    # Q1, Q4: +10 kW for 120 s, 41889 back to 6, 30 s tail
 ./dispatchtest -addr 10.0.80.91:502 -power 10 -stop-writes-after 60s -yes   # Q3: stop writing, keep reading
 ./dispatchtest -addr 10.0.80.91:502 -method 4 -power -10 -yes         # Q2: 41889 = 4, back to 6 after
+./dispatchtest -addr 10.0.80.91:502 -power 10 -final-method 6 -tail 2m -yes   # start from 4, end in 6, watch 2 min
 ```
 
 ## Adding control to the driver later

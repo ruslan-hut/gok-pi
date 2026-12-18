@@ -11,6 +11,7 @@ import (
 	"encoding/binary"
 	"io"
 	"net"
+	"slices"
 	"sync"
 )
 
@@ -41,6 +42,7 @@ type Server struct {
 	writes    int
 	denyWrite bool
 	onWrite   func(addr, value uint16) uint16
+	intercept func(addr uint16, values []uint16, regs map[uint16]uint16) byte
 	failEvery int
 	seen      int
 }
@@ -153,6 +155,20 @@ func (s *Server) OnWrite(fn func(addr, value uint16) uint16) {
 	defer s.mu.Unlock()
 
 	s.onWrite = fn
+}
+
+// Intercept calls fn for every write request to the server's own unit that
+// passed the address checks, before anything is stored, with the request's
+// first address and its words. fn may change other registers through regs, to
+// rehearse a device that reacts to a write. A non-zero return is answered as
+// that exception code and the write is not applied; zero applies it as usual,
+// OnWrite included. fn runs with the server locked, so it must not call the
+// server's methods. Nil removes it.
+func (s *Server) Intercept(fn func(addr uint16, values []uint16, regs map[uint16]uint16) byte) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	s.intercept = fn
 }
 
 // Writes is the number of write requests (0x06, 0x10) received, applied or not.
@@ -313,6 +329,11 @@ func (s *Server) write(pdu []byte) []byte {
 	for i := range values {
 		if _, ok := s.regs[addr+uint16(i)]; !ok {
 			return []byte{fn | exceptionBit, exceptionInvalidAddress}
+		}
+	}
+	if s.intercept != nil {
+		if exc := s.intercept(addr, slices.Clone(values), s.regs); exc != 0 {
+			return []byte{fn | exceptionBit, exc}
 		}
 	}
 	for i, v := range values {

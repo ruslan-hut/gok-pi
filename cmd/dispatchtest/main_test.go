@@ -18,7 +18,10 @@ import (
 
 const meterUnit = 3
 
-func init() { tick = 20 * time.Millisecond }
+func init() {
+	tick = 20 * time.Millisecond
+	settle = 60 * time.Millisecond
+}
 
 // newLogger seeds a simulator with the logged registers as the Pedernoso logger
 // read them: 40381 never set, 41889 and 40737 at 6 (Export Limitation).
@@ -71,10 +74,10 @@ func runLogger(t *testing.T, srv *modbussim.Server, extra ...string) (string, []
 	t.Helper()
 
 	logPath := filepath.Join(t.TempDir(), "run.csv")
-	args := append([]string{"-addr", srv.Addr(), "-log", logPath, "-duration", "200ms"}, extra...)
+	args := append([]string{"-addr", srv.Addr(), "-log", logPath, "-duration", "200ms", "-tail", "60ms"}, extra...)
 	var out bytes.Buffer
 
-	err := run(context.Background(), args, &out)
+	err := run(context.Background(), context.Background(), args, &out)
 
 	var rows [][]string
 	if f, ferr := os.Open(logPath); ferr == nil {
@@ -168,8 +171,8 @@ func TestSetpointIsRefreshedAndRestored(t *testing.T) {
 	if !strings.Contains(out, "restored ESS active power setpoint (kW)@40381 = unset") {
 		t.Errorf("output missing the restore\n%s", out)
 	}
-	if got := phases(rows); !slices.Equal(got, []string{"write"}) {
-		t.Errorf("phases = %v, want [write]", got)
+	if got := phases(rows); !slices.Equal(got, []string{"write", "after"}) {
+		t.Errorf("phases = %v, want [write after]", got)
 	}
 	if rows[1][3] != "40381=-10kW" {
 		t.Errorf("first sample reads %s, want the setpoint", rows[1][3])
@@ -189,11 +192,8 @@ func TestMethodSwitchedAndRestored(t *testing.T) {
 	if got[0] != (write{41889, huawei.ControlModeRemote}) {
 		t.Errorf("first write = %v, want 41889 = 4", got[0])
 	}
-	if last := got[len(got)-1]; last != (write{41889, huawei.ControlModeLimitedPower}) {
-		t.Errorf("last write = %v, want 41889 back to 6", last)
-	}
-	if restoreSetpoint := got[len(got)-3 : len(got)-1]; !slices.Equal(restoreSetpoint, []write{{40381, 0x7FFF}, {40382, 0xFFFF}}) {
-		t.Errorf("setpoint restore = %v, want it before 41889", restoreSetpoint)
+	if tail := got[len(got)-3:]; !slices.Equal(tail, []write{{41889, huawei.ControlModeLimitedPower}, {40381, 0x7FFF}, {40382, 0xFFFF}}) {
+		t.Errorf("restore writes = %v, want 41889 back to 6, then the setpoint", tail)
 	}
 }
 
@@ -206,17 +206,17 @@ func TestStopWritesKeepsReading(t *testing.T) {
 	if err != nil {
 		t.Fatalf("run() error = %v\n%s", err, out)
 	}
-	if got := phases(rows); !slices.Equal(got, []string{"write", "stopped"}) {
-		t.Errorf("phases = %v, want [write stopped]", got)
+	if got := phases(rows); !slices.Equal(got, []string{"write", "stopped", "after"}) {
+		t.Errorf("phases = %v, want [write stopped after]", got)
 	}
-	var stopped int
+	var written int
 	for _, r := range rows[1:] {
-		if r[2] == "stopped" {
-			stopped++
+		if r[2] == "write" {
+			written++
 		}
 	}
 	// Two words per setpoint write, plus the two-word restore.
-	if n, want := len(writes())/2-1, len(rows)-1-stopped; n != want {
+	if n, want := len(writes())/2-1, written; n != want {
 		t.Errorf("setpoint written %d times, want %d: one per write-phase sample", n, want)
 	}
 }
@@ -226,15 +226,20 @@ func TestInterruptRestores(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 70*time.Millisecond)
 	defer cancel()
 	var out bytes.Buffer
+	logPath := filepath.Join(t.TempDir(), "run.csv")
 
-	err := run(ctx, []string{"-addr", srv.Addr(), "-log", filepath.Join(t.TempDir(), "run.csv"), "-power", "10", "-method", "4", "-yes"}, &out)
+	err := run(ctx, context.Background(), []string{"-addr", srv.Addr(), "-log", logPath, "-power", "10", "-method", "4", "-tail", "60ms", "-yes"}, &out)
 
 	if err != nil && !strings.Contains(err.Error(), "context deadline exceeded") {
 		t.Fatalf("run() error = %v\n%s", err, out.String())
 	}
-	if !strings.Contains(out.String(), "restored Active power control method@41889 = 6") ||
+	if !strings.Contains(out.String(), "wrote Active power control method@41889 = 6") ||
+		!strings.Contains(out.String(), "read back 41889 = 6, 40737 = 6") ||
 		!strings.Contains(out.String(), "restored ESS active power setpoint (kW)@40381 = unset") {
 		t.Errorf("an interrupted run must restore both registers\n%s", out.String())
+	}
+	if !strings.Contains(out.String(), "after") {
+		t.Errorf("an interrupted run must still tail\n%s", out.String())
 	}
 }
 
@@ -263,6 +268,8 @@ func TestParseRefuses(t *testing.T) {
 		{"too long", []string{"-addr", "x", "-power", "1", "-duration", "31m"}, "-duration"},
 		{"stop without power", []string{"-addr", "x", "-method", "4", "-stop-writes-after", "10s"}, "needs -power"},
 		{"stop after the end", []string{"-addr", "x", "-power", "1", "-stop-writes-after", "120s"}, "inside -duration"},
+		{"unknown final method", []string{"-addr", "x", "-final-method", "5"}, "allowed"},
+		{"negative tail", []string{"-addr", "x", "-tail", "-1s"}, "-tail"},
 	}
 
 	for _, tt := range tests {
@@ -308,5 +315,158 @@ func TestDroppedSentinelFallsBackToZero(t *testing.T) {
 	defer mu.Unlock()
 	if got := []uint16{stored[40381], stored[40382]}; !slices.Equal(got, []uint16{0, 0}) {
 		t.Errorf("40381 after the run = %04X, want 0 kW", got)
+	}
+}
+
+// t2Logger rehearses the SmartLogger as T2 (2026-12-18) found it: the first
+// write of 40381 moves 41889 and 40737 from 6 to 4 by itself, and in mode 4 it
+// answers 0x04 to both 0x7FFFFFFF and 0 kW on 40381. Setting 41889 back to 6
+// brings 40737 along and, if clearsSetpoint, leaves 40381 unset again, as the
+// UI switch did. refuseSentinel keeps refusing the sentinel and 0 kW in any
+// mode; refuseMethod answers 0x04 to every 41889 write.
+type t2Logger struct {
+	clearsSetpoint bool
+	refuseSentinel bool
+	refuseMethod   bool
+}
+
+func (l t2Logger) install(srv *modbussim.Server) {
+	srv.Intercept(func(addr uint16, values []uint16, regs map[uint16]uint16) byte {
+		switch addr {
+		case 40381:
+			restoring := slices.Equal(values, []uint16{0x7FFF, 0xFFFF}) || slices.Equal(values, []uint16{0, 0})
+			if restoring && (regs[41889] == huawei.ControlModeRemote || l.refuseSentinel) {
+				return 0x04
+			}
+			if !restoring && regs[41889] != huawei.ControlModeRemote {
+				regs[41889], regs[40737] = huawei.ControlModeRemote, huawei.ControlModeRemote
+			}
+		case 41889:
+			if l.refuseMethod {
+				return 0x04
+			}
+			regs[40737] = values[0]
+			if l.clearsSetpoint && values[0] == huawei.ControlModeLimitedPower {
+				regs[40381], regs[40382] = 0x7FFF, 0xFFFF
+			}
+		}
+
+		return 0
+	})
+}
+
+func TestLoggerSwitchesMethodByItself(t *testing.T) {
+	srv := newLogger(t)
+	t2Logger{clearsSetpoint: true}.install(srv)
+	writes := record(srv)
+
+	out, rows, err := runLogger(t, srv, "-power", "10", "-yes")
+
+	if err != nil {
+		t.Fatalf("run() error = %v\n%s", err, out)
+	}
+	got := writes()
+	// 41889 back to 6, and no restore of 40381: the switch cleared it.
+	if last := got[len(got)-1]; last != (write{41889, huawei.ControlModeLimitedPower}) {
+		t.Errorf("last write = %v, want 41889 back to 6", last)
+	}
+	if slices.Contains(got, write{40381, 0x7FFF}) {
+		t.Errorf("sentinel written although 40381 already read unset: %v", got[len(got)-3:])
+	}
+	for _, s := range []string{"41889 = 4 (remote communication scheduling), the run ends in 6", "read back 41889 = 6, 40737 = 6", "40381 = unset already"} {
+		if !strings.Contains(out, s) {
+			t.Errorf("output missing %q\n%s", s, out)
+		}
+	}
+	if got := phases(rows); !slices.Equal(got, []string{"write", "after"}) {
+		t.Errorf("phases = %v, want [write after]", got)
+	}
+	if r := rows[1]; r[9] != "41889=4" || r[10] != "40737=4" {
+		t.Errorf("first sample = %v, want the logger in mode 4", r)
+	}
+	if r := rows[len(rows)-1]; r[2] != "after" || r[3] != "40381=unset" || r[9] != "41889=6" || r[10] != "40737=6" {
+		t.Errorf("last sample = %v, want 40381 unset and mode 6", r)
+	}
+}
+
+func TestRefusedSentinelStillRestoresMethod(t *testing.T) {
+	srv := newLogger(t)
+	t2Logger{refuseSentinel: true}.install(srv)
+
+	out, rows, err := runLogger(t, srv, "-power", "10", "-yes")
+
+	if err == nil || !strings.Contains(err.Error(), "slave node failure") {
+		t.Fatalf("run() error = %v, want the 0x04 reported\n%s", err, out)
+	}
+	for _, s := range []string{"read back 41889 = 6, 40737 = 6", "trying 0 kW", "fallback", "by hand", "RESTORE INCOMPLETE"} {
+		if !strings.Contains(out, s) {
+			t.Errorf("output missing %q\n%s", s, out)
+		}
+	}
+	if r := rows[len(rows)-1]; r[2] != "after" || r[3] != "40381=10kW" || r[9] != "41889=6" {
+		t.Errorf("last sample = %v, want the tail to show 41889 = 6 and the stuck 10 kW", r)
+	}
+}
+
+func TestRefusedMethodStillRestoresSetpoint(t *testing.T) {
+	srv := newLogger(t)
+	srv.Set(41889, huawei.ControlModeRemote) // as the logger left it in T2
+	srv.Set(40737, huawei.ControlModeRemote)
+	srv.Intercept(func(addr uint16, _ []uint16, _ map[uint16]uint16) byte {
+		if addr == 41889 {
+			return 0x04
+		}
+
+		return 0
+	})
+	writes := record(srv)
+
+	out, _, err := runLogger(t, srv, "-power", "10", "-final-method", "6", "-yes")
+
+	if err == nil || !strings.Contains(err.Error(), "41889") {
+		t.Fatalf("run() error = %v, want the failed 41889 restore\n%s", err, out)
+	}
+	got := writes()
+	if tail := got[len(got)-2:]; !slices.Equal(tail, []write{{40381, 0x7FFF}, {40382, 0xFFFF}}) {
+		t.Errorf("last write = %v, want the setpoint restored after the failed 41889", tail)
+	}
+	if !strings.Contains(out, "Active Power Control → Export Limitation") {
+		t.Errorf("output missing the hand instruction\n%s", out)
+	}
+}
+
+func TestFinalMethod(t *testing.T) {
+	srv := newLogger(t)
+	srv.Set(41889, huawei.ControlModeRemote)
+	srv.Set(40737, huawei.ControlModeRemote)
+	srv.Intercept(func(addr uint16, values []uint16, regs map[uint16]uint16) byte {
+		if addr == 41889 {
+			regs[40737] = values[0]
+		}
+
+		return 0
+	})
+
+	out, _, err := runLogger(t, srv, "-power", "10", "-final-method", "6", "-yes")
+
+	if err != nil {
+		t.Fatalf("run() error = %v\n%s", err, out)
+	}
+	if !strings.Contains(out, "read back 41889 = 6, 40737 = 6") {
+		t.Errorf("output missing 41889 = 6 at the end\n%s", out)
+	}
+}
+
+func TestFinalMethodOutsideAllowlistRefused(t *testing.T) {
+	srv := newLogger(t)
+	srv.Set(41889, huawei.ControlModeNoLimit)
+
+	_, _, err := runLogger(t, srv, "-power", "10", "-yes")
+
+	if err == nil || !strings.Contains(err.Error(), "-final-method") {
+		t.Errorf("run() error = %v, want -final-method asked for", err)
+	}
+	if n := srv.Writes(); n != 0 {
+		t.Errorf("simulator saw %d writes, want 0", n)
 	}
 }
