@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"sync"
@@ -440,6 +441,8 @@ func TestUIRollbackDuringTail(t *testing.T) {
 	wantRollback(t, out)
 }
 
+var warningLine = regexp.MustCompile(`(?m)^WARNING \d\d:\d\d:\d\dZ: `)
+
 func TestTailWarnsOnDischargeAndExport(t *testing.T) {
 	srv := newLogger(t)
 	srv.SetWords(30014, []uint16{0x0001, 0x1D28})                // +73 kW: discharging
@@ -456,7 +459,8 @@ func TestTailWarnsOnDischargeAndExport(t *testing.T) {
 			after++
 		}
 	}
-	if n := strings.Count(out, "WARNING 2"); n != after || n == 0 {
+	// The warning carries a time-only stamp, "WARNING hh:mm:ssZ: ...".
+	if n := len(warningLine.FindAllString(out, -1)); n != after || n == 0 {
 		t.Errorf("%d WARNING lines, want one per tail sample (%d)\n%s", n, after, out)
 	}
 	for _, s := range []string{"ESS discharging 73kW (30014 > +20 kW)", "exporting 95kW to the grid (32278 < -20 kW)",
