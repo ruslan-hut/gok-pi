@@ -22,7 +22,7 @@ that hosts the web UI, generates price-based schedules, and relays commands.
 | `cmd/controlserver` | Central hub. Agent and UI WebSockets, REST API, config store with optimistic locking, price fetching and auto-schedules, energy session DB, email reports and connectivity alerts, evsys webhook receiver, serves the UI and `/downloads`. Configured by YAML (`-config`) or environment. |
 | `cmd/agentupdater` | Compares the remote `VERSION` SHA-256 with the local binary, replaces it atomically, optionally restarts the agent service. |
 | `cmd/essprobe` | Read-only Modbus diagnostic for Huawei ESS cabinets, SmartLogger and meter; see [huawei-integration.md](huawei-integration.md). |
-| `cmd/dispatchtest` | Huawei bring-up stage 4: holds a 40381 setpoint (±20 kW, optionally after 41889 = 4), logs the plant every second, puts 40381 back and never writes 41889 at the end (the rollback is in the web UI, incident 2026-12-18); see [huawei-integration.md](huawei-integration.md). |
+| `cmd/dispatchtest` | Huawei bring-up stage 4: holds a 40381 setpoint (±20 kW, optionally after 41889 = 4), logs the plant every second, puts 40381 back and never writes 41889 at the end (the rollback is in the web UI, incident 2026-12-18; 42256 = 2 is no rollback either, T4 2026-12-19). Diagnostic only since the 2026-12-19 decision (no writes from gok on the site); see [huawei-integration.md](huawei-integration.md). |
 | `cmd/writeproof` | Huawei bring-up stage 3: writes an allowlisted SmartLogger register's current value back to prove `0x06`/`0x10`; see [huawei-integration.md](huawei-integration.md). |
 
 ## Packages

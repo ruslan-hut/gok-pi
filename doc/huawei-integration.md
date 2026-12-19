@@ -1,7 +1,11 @@
 # Huawei LUNA2000B Integration (Modbus-TCP)
 
 Support for Huawei LUNA2000B C&I energy storage systems, reached over Modbus-TCP.
-Status: **reading works on the real site; nothing writes yet.** A read-only agent
+Status: **reading works on the real site; gok does not write, by decision.**
+Stage 4 tests (2026-12-18/19) showed that 40381 dispatch works but the plant
+cannot be returned to self-consumption over Modbus, only in the web UI. The site
+stays on the logger's own TOU mode with no writes from gok; see
+[the decision](#decision-2026-12-19-tou-no-writes-from-gok). A read-only agent
 driver exists (2026-11-03) and has only run against the simulator. Modbus TCP is
 enabled on the SmartLogger, both ESS units answer, and the cabinet point table is
 validated against them (2026-09-15). The SmartLogger's own interface document
@@ -193,7 +197,8 @@ supports function codes `0x03`, `0x06`, `0x10` and `0x2B` (SL §4.3.2). An RW re
 
 The sign of **40381** is not written down. Its symmetric range, the explicit
 convention of 40383 and 40420, and the cabinets' 42913 all point to negative =
-charge, but that stays inferred until the first write.
+charge. Confirmed by the first writes (2026-12-18): negative = charge,
+positive = discharge (open question 4).
 
 ### Mode, protection and status
 
@@ -203,7 +208,7 @@ charge, but that stays inferred until the first write.
 | **41889** | ActivePowerControlMethod (**RW**) | No enum or range given. Presumably the same values as 40737, which would let us switch the active power control mode over Modbus. Unverified |
 | 40738 / 40802 | Active power scheduling target, kW g10 / % | RO readback of what the logger is dispatching |
 | 40578 | Status information | bit 0: 40430 override active |
-| **42256** | Battery working mode (U16, **not in the current document**) | Found by scan 2026-12-19: **2** in *Maximum self-consumption*, **5** in *TOU*, following the web UI; Huawei's storage working-mode enum (2 maximise self-consumption, 5 TOU LUNA2000). Readable. Whether **writing** it has the UI's effect is not known: under test with `dispatchtest -final-battery-mode 2` |
+| **42256** | Battery working mode (U16, **not in the current document**) | Found by scan 2026-12-19: **2** in *Maximum self-consumption*, **5** in *TOU*, following the web UI; Huawei's storage working-mode enum (2 maximise self-consumption, 5 TOU LUNA2000). Readable. **6** after the first 40381 write (T4, 2026-12-19): undocumented, apparently remote/dispatch control. **Writing it has no effect:** 42256 = 2 was accepted without an exception but read back 6 at once and stayed 6; only the web UI brought it back to 2 |
 | 41947 / 41948 / 41949 | Shut down array on comm timeout / detection time [60, 1800] s / start up on recovery | RW. A heavy shutdown protection, separate from the 3.0 s UI timer |
 | 42454 | PPC communication status | bit 0: 1 = abnormal |
 | 50000–50007 | Alarm words 1–8 | SL table 2-2. Alarm 1100 sub-ID 5 (50000 bit 4): no or invalid dispatch commands arriving while in remote communication scheduling |
@@ -213,8 +218,9 @@ and the "PCS power limit upon communication failure" setting. The last *Working
 mode* register (42256) was deleted in issue 45. So a switch of the battery
 working mode (self-consumption ↔ grid dispatch) can **only be done in the web
 UI** as far as the document goes. The 2026-12-19 scan found 42256 still
-following the UI's battery working mode (row above); whether a Modbus write
-there switches it is the next test.
+following the UI's battery working mode (row above), but a Modbus write there
+does not switch it ([T4](#t4-42256-as-the-rollback-2026-12-19)): the switch
+back is UI-only in practice too.
 
 ### Plant-level telemetry
 
@@ -389,7 +395,9 @@ What the document settles:
   any Modbus request or only dispatch writes, and whether it applies outside
   remote communication scheduling.
 - **The battery working mode cannot be switched over Modbus.** Any handover
-  starts with a manual UI change on site or over VPN.
+  starts with a manual UI change on site or over VPN. Confirmed by test: neither
+  41889 = 6 (incident 2026-12-18) nor 42256 = 2 (T4, 2026-12-19) brings the
+  plant back to self-consumption after a 40381 write.
 
 The site can go one of three ways:
 
@@ -408,6 +416,27 @@ works under that loop. B rests on one fact that only Huawei or a test can supply
 whether 40381 takes effect while the battery is still in *Maximum
 self-consumption*. If it does not, choose between A (gok becomes the plant
 controller) and C (static TOU in the UI) on business grounds.
+
+**Outcome:** 40381 does act from self-consumption (T2), but B fails on the way
+back: after the first 40381 write the logger leaves self-consumption (41889 /
+40737 → 4, 42256 → 6) and no Modbus write returns it (41889 = 6: incident
+2026-12-18; 42256 = 2: T4). Only the web UI does. So B is not feasible; the
+owner chose C.
+
+### Decision 2026-12-19: TOU, no writes from gok
+
+Owner decision (P-257): Electrolinera_Pedernoso stays on the logger's
+**TOU** battery working mode with **end-of-charge SOC 90 %**, configured in the
+web UI. gok does not write to the logger; the `huawei` driver stays read-only.
+
+Rejected: permanent control from gok (option A: remote communication
+scheduling, gok computes the setpoint every second, self-consumption included).
+If gok or the Pi fails, the ESS stands at 0 kW until someone changes the mode
+in the web UI.
+
+`essprobe` (including `scan`) and `dispatchtest` remain as diagnostic tools.
+`dispatchtest` writes must not be run on this site except for diagnostics, with
+the owner at the web UI ready to roll back.
 
 Whichever way it goes, while the logger is in remote communication scheduling
 its Export Limitation loop is off, so the **99 kW feed-in cap** falls to gok. With
@@ -643,8 +672,12 @@ alarms (table 3-2), and working status.
    switch differs in no documented register, so the register is outside the
    point tables. `essprobe scan` of unit 0 then found **42256**: 2 in
    *Maximum self-consumption*, 5 in *TOU*; see
-   [the search](#battery-working-mode-register-search). Whether writing 42256 =
-   2 is the rollback is the next test (T4).
+   [the search](#battery-working-mode-register-search). **42256 is not a
+   rollback either** ([T4](#t4-42256-as-the-rollback-2026-12-19), 2026-12-19):
+   the first 40381 write moved it from 2 to 6; writing 2 at the end was
+   accepted but it read back 6 and stayed 6 until the web UI rollback. There is
+   no known Modbus path back to self-consumption. Closed by the
+   [decision](#decision-2026-12-19-tou-no-writes-from-gok): no writes from gok.
 3. **Keepalive semantics of the 3.0 s timer.** Does it count any request, or only
    dispatch writes? gok's controller sends a setpoint only when it changes, so a
    driver on this path needs its own refresh loop (≤ 1 s) either way. The
@@ -652,7 +685,9 @@ alarms (table 3-2), and working status.
    3 s) before any unattended use. **Partly answered**
    (2026-12-18): in mode 4 the ESS goes to 0 once the writes stop (T2, about
    20 s), but it does not return to self-consumption; that takes the UI.
-   The 3.0 s figure and what counts as keepalive are still open.
+   The 3.0 s figure and what counts as keepalive are still open; with no writes
+   from gok ([decision](#decision-2026-12-19-tou-no-writes-from-gok)) they no
+   longer block anything.
 4. **Sign of 40381.** Inferred as negative = charge; settled only by the first
    write. **Confirmed both ways** (2026-12-18): plus = discharge (T2, +10 kW),
    minus = charge (−10 kW, charging 9.97 kW). The
@@ -675,7 +710,7 @@ alarms (table 3-2), and working status.
 | 2: observe cabinets: polarity, competing master, alarm baseline | Pi on site preferred | one client slot. **Polarity and dispatcher done**; multi-day baseline pending |
 | 2b: logger and meter: `identify`, `dump -all`, `alarms`, then `watch -device logger` while cycling | laptop over VPN | read-only. **Done 2026-09-28**; discharge polarity pending |
 | 3: write-path proof at unit 0: read 41948 and write the same value back, once with `0x06` and once with `0x10` | laptop over VPN | no behavioural change. **Done 2026-09-28**: `0x06` and `0x10` accepted, 41948 unchanged at 300 s |
-| 4: logger handover (UI change) and first 40381 setpoint, **including the communication-loss test** | see below | needs owner sign-off and a check of the grid limits |
+| 4: logger handover (UI change) and first 40381 setpoint, **including the communication-loss test** | Pi on site | needs owner sign-off and a check of the grid limits. **Closed 2026-12-19**: 40381 works both ways (T2), but no Modbus write returns the plant to self-consumption (incident 2026-12-18, T4); [decision](#decision-2026-12-19-tou-no-writes-from-gok): TOU in the UI, no writes from gok |
 
 Stage 2b's single decisive check is **40484 = 430.08 kWh**, the unit-0
 counterpart of the cabinets' RatedCapacity check. It passed; see
@@ -771,21 +806,32 @@ reads 2 before it starts, the final read includes 42256 and the exit status is
 non-zero if it does not read 2 then. 42256 is logged every second in every run
 (last CSV column). The rollback block then says the 42256 write is under test
 and the web UI rollback must stay ready. 41889 is still never written at the
-end.
+end. T4 showed the 42256 write has no effect (below), so the option remains only
+as a diagnostic.
 
-#### Planned: 42256 as the rollback (T4)
+#### T4: 42256 as the rollback, 2026-12-19
 
-Owner at the web UI, ready to reselect Battery → Maximum self-consumption.
-Before: 41889 = 40737 = 6, 40381 unset, 42256 = 2. −10 kW for 120 s, then the
-setpoint stops, 42256 = 2 is written and read back, 40381 is restored, and the
-tail logs for 3 min with the WARNING lines (30014 > +20 kW, 32278 < −20 kW).
-Success: no discharge or export in the tail without touching the UI. A WARNING
-means roll back in the UI at once; 42256 then does not do what the UI does.
+`dispatchtest` 64e14d8, run from the Pi `elpedernoso`, no charging sessions,
+owner at the web UI. Before: 41889 = 40737 = 6, 40381 unset, 42256 = 2.
 
 ```bash
-./dispatchtest -addr 10.0.80.91:502 -power -10 -duration 120s -final-battery-mode 2 -tail 3m -log t4-42256.csv   # dry run
 ./dispatchtest -addr 10.0.80.91:502 -power -10 -duration 120s -final-battery-mode 2 -tail 3m -log t4-42256.csv -yes -i-know-rollback-is-ui-only
 ```
+
+| Time / phase | What happened |
+|---|---|
+| 21:43Z, first 40381 write | 41889 and 40737: 6 → 4; **42256: 2 → 6** (undocumented value, apparently remote/dispatch control) |
+| 120 s at −10 kW | executed: 30014 ≈ −10 kW, grid 32278 ≈ +14.5 kW import |
+| end: 42256 = 2 | accepted, no Modbus exception, but **read back 6 at once and stayed 6**: the write has no effect |
+| end: 40381 restore | `0x7FFFFFFF` refused with `0x04` (as in T2); the fallback wrote 0 kW |
+| 3 min tail | ESS 0 … −0.4 kW, grid +1 … +2 kW; no discharge, no export, no WARNING |
+| owner rollback in the web UI | Active Power Control → Export Limitation, Battery → Maximum self-consumption |
+| 21:48Z read | 41889 = 40737 = 6, 42256 = 2, 40381 unset, **40738 = 0 kW** (it had been stuck at −10 kW since 2026-12-18), ESS ≈ +1 kW, grid ≈ 0 |
+
+**Result:** writing 42256 is not a rollback. Together with the incident of
+2026-12-18 (41889 = 6), there is no Modbus write that returns the plant to
+self-consumption; only the web UI does. This rules out option B and led to the
+[decision](#decision-2026-12-19-tou-no-writes-from-gok).
 
 ### Incident 2026-12-18
 
@@ -803,7 +849,7 @@ at the end of a run (P-257).
 
 Next step: find the battery working-mode register, see
 [the search](#battery-working-mode-register-search): found, 42256; writing it
-is tested in [T4](#planned-42256-as-the-rollback-t4).
+is tested in [T4](#t4-42256-as-the-rollback-2026-12-19).
 
 ### Battery working-mode register search
 
@@ -855,8 +901,8 @@ nothing, widen the range (30000–39999 next, then the rest of 0–65535).
 values match Huawei's storage working-mode enum (2 maximise self-consumption,
 5 TOU LUNA2000). 40390, 40584, 40590 and 40596 changed once and did not change
 back: counters or flags, not the mode.
-Reading 42256 is settled; writing it is not: the next test is
-[T4](#planned-42256-as-the-rollback-t4).
+Reading 42256 is settled. Writing it has no effect
+([T4](#t4-42256-as-the-rollback-2026-12-19)).
 
 Time per unit with the defaults (block 64, pause 50 ms): 157 requests if the
 whole range is readable, about 16 s at 50 ms round trip. A fully refused block
@@ -867,8 +913,10 @@ trips on site are not measured yet.
 
 ## Adding control to the driver later
 
-Only if the site's plan calls for writes. The mapping for control, on top of the
-read-only driver:
+Not planned: the [decision](#decision-2026-12-19-tou-no-writes-from-gok) of
+2026-12-19 keeps gok read-only on this site, and option B below is not feasible
+(no Modbus path back to self-consumption). Kept for reference. The mapping for
+control, on top of the read-only driver:
 
 | `driver.Driver` | Huawei (option B) |
 |---|---|
