@@ -203,6 +203,7 @@ charge, but that stays inferred until the first write.
 | **41889** | ActivePowerControlMethod (**RW**) | No enum or range given. Presumably the same values as 40737, which would let us switch the active power control mode over Modbus. Unverified |
 | 40738 / 40802 | Active power scheduling target, kW g10 / % | RO readback of what the logger is dispatching |
 | 40578 | Status information | bit 0: 40430 override active |
+| **42256** | Battery working mode (U16, **not in the current document**) | Found by scan 2026-12-19: **2** in *Maximum self-consumption*, **5** in *TOU*, following the web UI; Huawei's storage working-mode enum (2 maximise self-consumption, 5 TOU LUNA2000). Readable. Whether **writing** it has the UI's effect is not known: under test with `dispatchtest -final-battery-mode 2` |
 | 41947 / 41948 / 41949 | Shut down array on comm timeout / detection time [60, 1800] s / start up on recovery | RW. A heavy shutdown protection, separate from the 3.0 s UI timer |
 | 42454 | PPC communication status | bit 0: 1 = abnormal |
 | 50000–50007 | Alarm words 1–8 | SL table 2-2. Alarm 1100 sub-ID 5 (50000 bit 4): no or invalid dispatch commands arriving while in remote communication scheduling |
@@ -211,7 +212,9 @@ charge, but that stays inferred until the first write.
 and the "PCS power limit upon communication failure" setting. The last *Working
 mode* register (42256) was deleted in issue 45. So a switch of the battery
 working mode (self-consumption ↔ grid dispatch) can **only be done in the web
-UI**. gok cannot do it.
+UI** as far as the document goes. The 2026-12-19 scan found 42256 still
+following the UI's battery working mode (row above); whether a Modbus write
+there switches it is the next test.
 
 ### Plant-level telemetry
 
@@ -638,8 +641,10 @@ alarms (table 3-2), and working status.
    self-consumption* is not known. `dispatchtest` no longer writes 41889 at the
    end of a run. 2026-12-19: `essprobe dump -all` before and after a UI mode
    switch differs in no documented register, so the register is outside the
-   point tables; next is `essprobe scan`, see
-   [the search](#battery-working-mode-register-search).
+   point tables. `essprobe scan` of unit 0 then found **42256**: 2 in
+   *Maximum self-consumption*, 5 in *TOU*; see
+   [the search](#battery-working-mode-register-search). Whether writing 42256 =
+   2 is the rollback is the next test (T4).
 3. **Keepalive semantics of the 3.0 s timer.** Does it count any request, or only
    dispatch writes? gok's controller sends a setpoint only when it changes, so a
    driver on this path needs its own refresh loop (≤ 1 s) either way. The
@@ -714,12 +719,14 @@ LAN (added to the Modbus TCP whitelist) so that a multi-day recording and a live
 setpoint do not depend on a VPN session. Start with a small discharge
 (≤ 10 kW), in a window with no EV sessions.
 
-`dispatchtest` runs the stage 4 tests. It writes only 40381 and 41889, at unit
-0; 41889 only when `-method` is given, once, at the start, never at the end. It
+`dispatchtest` runs the stage 4 tests. It writes only 40381, 41889 and 42256,
+at unit 0, through an allowlist; 41889 only when `-method` is given, once, at
+the start, never at the end; 42256 only with `-final-battery-mode 2`, once, at
+the end (below). It
 caps the setpoint at ±20 kW, rewrites it every second and stops on its own
 after `-duration` (120 s by default, 30 min at most), on Ctrl-C/SIGTERM or on an
 error. Every second it logs 40381, 40738, 40392, 30014, 40515, meter 32278,
-41889 and 40737 to a CSV. Without `-yes` it reads and prints the plan; with
+41889, 40737 and 42256 to a CSV. Without `-yes` it reads and prints the plan; with
 neither `-power` nor `-method` it only logs. `-yes` is refused without
 `-i-know-rollback-is-ui-only`.
 
@@ -728,7 +735,8 @@ neither `-power` nor `-method` it only logs. `-yes` is refused without
 restore the battery working mode (open question 2). The end of every run that
 wrote anything:
 
-1. the setpoint is no longer written;
+1. the setpoint is no longer written; with `-final-battery-mode 2`, 42256 = 2
+   is written and read back (below);
 2. 40381 is read; only if it was written and does not hold its value from before
    the run (`0x7FFFFFFF`, "unset") is that written back, and if that fails, 0 kW.
    In mode 4 the logger refused both in T2; the failure is reported;
@@ -738,9 +746,9 @@ wrote anything:
 4. reading goes on into the same CSV for `-tail` (30 s by default, phase
    `after`), with a `WARNING` line for every second in which 30014 > +20 kW
    (ESS discharging) or 32278 < −20 kW (export). A second Ctrl-C ends it;
-5. 41889 and 40737 are read once more and the block is printed again. The exit
-   status is non-zero if 41889 then differs from its value before the run, or
-   if any step failed.
+5. 41889, 40737 and 42256 are read once more and the block is printed again.
+   The exit status is non-zero if 41889 then differs from its value before the
+   run, if 42256 does not read the value written, or if any step failed.
 
 So the operator rolls back in the UI while the tail runs, and the tail shows
 whether the plant came back.
@@ -753,8 +761,31 @@ go build -o dispatchtest ./cmd/dispatchtest
 ./dispatchtest -addr 10.0.80.91:502 -power 10 -stop-writes-after 60s -tail 3m -yes -i-know-rollback-is-ui-only   # Q3
 ```
 
-Do not run it again with writes until the battery working-mode register is
-known (open question 2).
+With `-final-battery-mode 2` it also writes **42256 = 2** (Maximum
+self-consumption) once at the end, right after the setpoint stops and before
+the 40381 restore, and reads it back. It writes even if 42256 already reads 2:
+whether the write has the UI's effect is what is tested (the UI rollback of
+2026-12-18 was a reselection of the mode already shown). A failed 42256 write
+is reported and the 40381 restore still runs. The run is refused unless 42256
+reads 2 before it starts, the final read includes 42256 and the exit status is
+non-zero if it does not read 2 then. 42256 is logged every second in every run
+(last CSV column). The rollback block then says the 42256 write is under test
+and the web UI rollback must stay ready. 41889 is still never written at the
+end.
+
+#### Planned: 42256 as the rollback (T4)
+
+Owner at the web UI, ready to reselect Battery → Maximum self-consumption.
+Before: 41889 = 40737 = 6, 40381 unset, 42256 = 2. −10 kW for 120 s, then the
+setpoint stops, 42256 = 2 is written and read back, 40381 is restored, and the
+tail logs for 3 min with the WARNING lines (30014 > +20 kW, 32278 < −20 kW).
+Success: no discharge or export in the tail without touching the UI. A WARNING
+means roll back in the UI at once; 42256 then does not do what the UI does.
+
+```bash
+./dispatchtest -addr 10.0.80.91:502 -power -10 -duration 120s -final-battery-mode 2 -tail 3m -log t4-42256.csv   # dry run
+./dispatchtest -addr 10.0.80.91:502 -power -10 -duration 120s -final-battery-mode 2 -tail 3m -log t4-42256.csv -yes -i-know-rollback-is-ui-only
+```
 
 ### Incident 2026-12-18
 
@@ -771,7 +802,8 @@ then ESS about 1 kW, grid about 0. Logs on the Pi: `t2-plus10.csv`,
 at the end of a run (P-257).
 
 Next step: find the battery working-mode register, see
-[the search](#battery-working-mode-register-search).
+[the search](#battery-working-mode-register-search): found, 42256; writing it
+is tested in [T4](#planned-42256-as-the-rollback-t4).
 
 ### Battery working-mode register search
 
@@ -780,7 +812,7 @@ taken before and after switching Battery → *Maximum self-consumption* ↔ *TOU
 in the web UI, differ in no documented RW register. The register the UI
 changes is outside the point tables (P-257).
 
-Next: `essprobe scan` reads a raw range with `0x03` only, without a point
+`essprobe scan` reads a raw range with `0x03` only, without a point
 table. A block the device refuses is split (halves down to 8, then single
 registers), so readable registers next to refused ones are kept; refused
 addresses go into the header as ranges with the exception. One line per
@@ -808,6 +840,23 @@ diff <(grep -v '^#' base2.tsv) <(grep -v '^#' after.tsv) | awk 'NR==FNR{n[$1];ne
 
 A candidate changes in `after` and returns in `back`. If 40000–49999 shows
 nothing, widen the range (30000–39999 next, then the rest of 0–65535).
+
+**Result, unit 0, 40000–49999, 2026-12-19** (owner switching in the web UI):
+
+| Scan | Battery mode in the UI | 42256 |
+|---|---|---|
+| `base1` | Maximum self-consumption | 2 |
+| `base2` | Maximum self-consumption | 2 |
+| `after` (`tou`) | TOU | **5** |
+| `back` | Maximum self-consumption | **2** |
+
+42256 is the only register that changed with the mode and came back. It is the
+*Working mode* register deleted from the logger document in issue 45, and the
+values match Huawei's storage working-mode enum (2 maximise self-consumption,
+5 TOU LUNA2000). 40390, 40584, 40590 and 40596 changed once and did not change
+back: counters or flags, not the mode.
+Reading 42256 is settled; writing it is not: the next test is
+[T4](#planned-42256-as-the-rollback-t4).
 
 Time per unit with the defaults (block 64, pause 50 ms): 157 requests if the
 whole range is readable, about 16 s at 50 ms round trip. A fully refused block

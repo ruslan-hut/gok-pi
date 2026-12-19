@@ -49,7 +49,8 @@ func wantRollback(t *testing.T, out string) {
 }
 
 // newLogger seeds a simulator with the logged registers as the Pedernoso logger
-// read them: 40381 never set, 41889 and 40737 at 6 (Export Limitation).
+// read them: 40381 never set, 41889 and 40737 at 6 (Export Limitation), 42256
+// at 2 (Battery → Maximum self-consumption).
 func newLogger(t *testing.T) *modbussim.Server {
 	t.Helper()
 
@@ -66,6 +67,7 @@ func newLogger(t *testing.T) *modbussim.Server {
 	srv.Set(40515, 512)
 	srv.Set(41889, 6)
 	srv.Set(40737, 6)
+	srv.Set(42256, 2)
 	srv.SetUnitWords(meterUnit, 32278, []uint16{0, 1500})
 
 	return srv
@@ -157,11 +159,11 @@ func TestLogOnly(t *testing.T) {
 	if len(rows) < 3 {
 		t.Fatalf("log has %d rows, want a header and samples", len(rows))
 	}
-	want := []string{"time_utc", "elapsed_s", "phase", "40381_kW", "40738_kW", "40392_kW", "30014_kW", "40515_%", "32278_kW", "41889", "40737"}
+	want := []string{"time_utc", "elapsed_s", "phase", "40381_kW", "40738_kW", "40392_kW", "30014_kW", "40515_%", "32278_kW", "41889", "40737", "42256"}
 	if !slices.Equal(rows[0], want) {
 		t.Errorf("header = %v, want %v", rows[0], want)
 	}
-	if got := rows[1][3:]; !slices.Equal(got, []string{"40381=unset", "40738=55kW", "40392=0kW", "30014=0kW", "40515=51.2%", "32278=1.5kW", "41889=6", "40737=6"}) {
+	if got := rows[1][3:]; !slices.Equal(got, []string{"40381=unset", "40738=55kW", "40392=0kW", "30014=0kW", "40515=51.2%", "32278=1.5kW", "41889=6", "40737=6", "42256=2"}) {
 		t.Errorf("first sample = %v", got)
 	}
 	if got := phases(rows); !slices.Equal(got, []string{"read"}) {
@@ -229,7 +231,7 @@ func TestMethodWrittenOnlyAtStart(t *testing.T) {
 		t.Errorf("last writes = %v, want the setpoint restored", tail)
 	}
 	wantRollback(t, out)
-	if !strings.Contains(out, "final: 41889 = 4, 40737 = 6; before the run 41889 = 6") {
+	if !strings.Contains(out, "final: 41889 = 4, 40737 = 6, 42256 = 2; before the run 41889 = 6") {
 		t.Errorf("output missing the final read\n%s", out)
 	}
 }
@@ -309,6 +311,8 @@ func TestParseRefuses(t *testing.T) {
 		{"stop without power", []string{"-addr", "x", "-method", "4", "-stop-writes-after", "10s"}, "needs -power"},
 		{"stop after the end", []string{"-addr", "x", "-power", "1", "-stop-writes-after", "120s"}, "inside -duration"},
 		{"final method is gone", []string{"-addr", "x", "-final-method", "6"}, "-final-method"},
+		{"battery mode TOU", []string{"-addr", "x", "-power", "1", "-final-battery-mode", "5"}, "allowed [2]"},
+		{"battery mode without writes", []string{"-addr", "x", "-final-battery-mode", "2"}, "needs -power or -method"},
 		{"yes without the acknowledgement", []string{"-addr", "x", "-power", "10", "-yes"}, ackFlag},
 		{"method with yes without the acknowledgement", []string{"-addr", "x", "-method", "4", "-yes"}, ackFlag},
 		{"negative tail", []string{"-addr", "x", "-tail", "-1s"}, "-tail"},
@@ -514,5 +518,238 @@ func TestRefusedSentinel(t *testing.T) {
 	wantRollback(t, out)
 	if r := rows[len(rows)-1]; r[2] != "after" || r[3] != "40381=10kW" || r[9] != "41889=6" {
 		t.Errorf("last sample = %v, want the tail to show the stuck 10 kW", r)
+	}
+}
+
+// writesOf returns the writes of addr in got.
+func writesOf(got []write, addr uint16) []write {
+	var ws []write
+	for _, w := range got {
+		if w.addr == addr {
+			ws = append(ws, w)
+		}
+	}
+
+	return ws
+}
+
+func TestFinalBatteryModeWrittenOnceAtTheEnd(t *testing.T) {
+	srv := newLogger(t)
+	writes := record(srv)
+
+	out, rows, err := runLogger(t, srv, "-power", "-10", "-final-battery-mode", "2", "-yes", ack)
+
+	if err != nil {
+		t.Fatalf("run() error = %v\n%s", err, out)
+	}
+	got := writes()
+	if ws := writesOf(got, 42256); !slices.Equal(ws, []write{{42256, 2}}) {
+		t.Fatalf("42256 writes = %v, want exactly one of 2", ws)
+	}
+	i := slices.Index(got, write{42256, 2})
+	// Before it only the -10 kW setpoint, after it only the 40381 restore.
+	for j := 0; j < i; j += 2 {
+		if got[j] != (write{40381, 0xFFFF}) || got[j+1] != (write{40382, 0xFF9C}) {
+			t.Fatalf("write %d before 42256 = %v %v, want the -10 kW setpoint", j/2, got[j], got[j+1])
+		}
+	}
+	if i < 2 {
+		t.Errorf("42256 written before any setpoint: %v", got)
+	}
+	if after := got[i+1:]; !slices.Equal(after, []write{{40381, 0x7FFF}, {40382, 0xFFFF}}) {
+		t.Errorf("writes after 42256 = %v, want only the 40381 restore", after)
+	}
+	if ws := methodWrites(got); ws != nil {
+		t.Errorf("41889 written: %v", ws)
+	}
+
+	// The same order in the output, and the read-back reported.
+	order := []string{
+		"end of run: setpoint no longer written",
+		"Battery working mode@42256 = 2 (Maximum self-consumption); writing 2 (Maximum self-consumption) anyway",
+		"wrote Battery working mode@42256 = 2",
+		"read back Battery working mode@42256 = 2",
+		"restored ESS active power setpoint (kW)@40381 = unset",
+		"41889 = 6, 40737 = 6 (not written back by dispatchtest)",
+		"after: reading for",
+		"final: 41889 = 6, 40737 = 6, 42256 = 2",
+	}
+	last := -1
+	for _, s := range order {
+		k := strings.Index(out, s)
+		if k < 0 || k < last {
+			t.Errorf("output missing %q or out of order\n%s", s, out)
+			break
+		}
+		last = k
+	}
+	wantRollback(t, out)
+	if n := strings.Count(out, "UNDER TEST"); n != 2 {
+		t.Errorf("rollback block says the 42256 write is under test %d times, want 2\n%s", n, out)
+	}
+	if rows[0][len(rows[0])-1] != "42256" {
+		t.Errorf("header = %v, want 42256 last", rows[0])
+	}
+	for _, r := range rows[1:] {
+		if r[len(r)-1] != "42256=2" {
+			t.Errorf("sample %v, want 42256=2 in every phase", r)
+		}
+	}
+	if got := phases(rows); !slices.Equal(got, []string{"write", "after"}) {
+		t.Errorf("phases = %v, want [write after]", got)
+	}
+}
+
+func TestFinalBatteryModeExceptionStillRestores(t *testing.T) {
+	srv := newLogger(t)
+	srv.Intercept(func(addr uint16, _ []uint16, _ map[uint16]uint16) byte {
+		if addr == 42256 {
+			return 0x02
+		}
+
+		return 0
+	})
+	writes := record(srv)
+
+	out, _, err := runLogger(t, srv, "-power", "-10", "-final-battery-mode", "2", "-yes", ack)
+
+	if err == nil || !strings.Contains(err.Error(), "42256") {
+		t.Fatalf("run() error = %v, want the refused 42256 write reported\n%s", err, out)
+	}
+	got := writes()
+	if tail := got[len(got)-2:]; !slices.Equal(tail, []write{{40381, 0x7FFF}, {40382, 0xFFFF}}) {
+		t.Errorf("last writes = %v, want the 40381 restore after the failed 42256 write", tail)
+	}
+	for _, s := range []string{"FAILED: write Battery working mode@42256 = 2", "restored ESS active power setpoint (kW)@40381 = unset", "after: reading for"} {
+		if !strings.Contains(out, s) {
+			t.Errorf("output missing %q\n%s", s, out)
+		}
+	}
+	if ws := methodWrites(got); ws != nil {
+		t.Errorf("41889 written: %v", ws)
+	}
+	wantRollback(t, out)
+}
+
+func TestFinalBatteryModeReadBackDiffers(t *testing.T) {
+	srv := newLogger(t)
+	srv.OnWrite(func(addr, value uint16) uint16 {
+		if addr == 42256 {
+			return 5 // the logger keeps something else
+		}
+
+		return value
+	})
+
+	out, _, err := runLogger(t, srv, "-power", "-10", "-final-battery-mode", "2", "-yes", ack)
+
+	if err == nil || !strings.Contains(err.Error(), "reads 5 after writing 2") || !strings.Contains(err.Error(), "42256 = 5 (TOU) at the end") {
+		t.Fatalf("run() error = %v, want the read-back and the final 42256 reported\n%s", err, out)
+	}
+	if !strings.Contains(out, "restored ESS active power setpoint (kW)@40381 = unset") {
+		t.Errorf("output missing the 40381 restore\n%s", out)
+	}
+}
+
+func TestFinalBatteryModeRefusedUnlessSelfConsumption(t *testing.T) {
+	for _, tt := range []struct {
+		name  string
+		setup func(*modbussim.Server)
+		want  string
+	}{
+		{"TOU", func(srv *modbussim.Server) { srv.Set(42256, 5) }, "42256 = 5 (TOU) before the run"},
+		{"unreadable", nil, "read Battery working mode@42256"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			var srv *modbussim.Server
+			if tt.setup != nil {
+				srv = newLogger(t)
+				tt.setup(srv)
+			} else {
+				// A logger without 42256: the read answers 0x02.
+				var err error
+				if srv, err = modbussim.New(map[uint16]uint16{40381: 0x7FFF, 40382: 0xFFFF, 41889: 6, 40737: 6}); err != nil {
+					t.Fatal(err)
+				}
+				t.Cleanup(func() { _ = srv.Close() })
+			}
+
+			for _, args := range [][]string{
+				{"-power", "-10", "-final-battery-mode", "2", "-yes", ack},
+				{"-power", "-10", "-final-battery-mode", "2"}, // the dry run says so too
+			} {
+				out, rows, err := runLogger(t, srv, args...)
+				if err == nil || !strings.Contains(err.Error(), "refused") || !strings.Contains(err.Error(), tt.want) {
+					t.Errorf("%v: run() error = %v, want %q\n%s", args, err, tt.want, out)
+				}
+				if rows != nil {
+					t.Errorf("%v: refused run wrote a log", args)
+				}
+			}
+			if n := srv.Writes(); n != 0 {
+				t.Errorf("simulator saw %d writes, want 0", n)
+			}
+		})
+	}
+}
+
+// TestBatteryModeOnlyCheckedWhenWritten: without -final-battery-mode nothing
+// writes 42256, so a run from TOU is not refused.
+func TestBatteryModeOnlyCheckedWhenWritten(t *testing.T) {
+	srv := newLogger(t)
+	srv.Set(42256, 5)
+	writes := record(srv)
+
+	out, rows, err := runLogger(t, srv, "-power", "-10", "-yes", ack)
+
+	if err != nil {
+		t.Fatalf("run() error = %v\n%s", err, out)
+	}
+	if ws := writesOf(writes(), 42256); ws != nil {
+		t.Errorf("42256 written: %v", ws)
+	}
+	if r := rows[1]; r[len(r)-1] != "42256=5" {
+		t.Errorf("first sample = %v, want 42256=5 logged", r)
+	}
+	if strings.Contains(out, "UNDER TEST") {
+		t.Errorf("rollback block mentions the 42256 test without -final-battery-mode\n%s", out)
+	}
+}
+
+func TestDryRunShowsBatteryModePlan(t *testing.T) {
+	srv := newLogger(t)
+
+	out, _, err := runLogger(t, srv, "-power", "-10", "-final-battery-mode", "2", "-tail", "3m")
+
+	if err != nil {
+		t.Fatalf("run() error = %v\n%s", err, out)
+	}
+	want := "plan:   ESS active power setpoint (kW)@40381 = -10 kW every 20ms; after 200ms: setpoint no longer written; " +
+		"Battery working mode@42256 = 2 (Maximum self-consumption) written once, even if it already reads 2 (the write is under test), and read back; " +
+		"ESS active power setpoint (kW)@40381 back to its value before the run if written; 41889 and 40737 read; then read for 3m0s more; " +
+		"41889 is NOT written back (now 6); the 42256 write is under test: keep the web UI rollback ready"
+	if !strings.Contains(out, want) {
+		t.Errorf("output missing the plan\nwant %s\n%s", want, out)
+	}
+	if !strings.Contains(out, "42256 = 2 (Maximum self-consumption)") {
+		t.Errorf("output missing 42256 before the run\n%s", out)
+	}
+	if n := srv.Writes(); n != 0 {
+		t.Errorf("simulator saw %d writes, want 0", n)
+	}
+}
+
+func TestCheckWriteAllowlist(t *testing.T) {
+	if err := checkWrite(batteryModeReg, []uint16{5}); err == nil {
+		t.Error("42256 = 5 allowed")
+	}
+	if err := checkWrite(methodReg, []uint16{2}); err == nil {
+		t.Error("41889 = 2 allowed")
+	}
+	if err := checkWrite(huawei.LoggerCommTimeout, []uint16{300}); err == nil {
+		t.Error("41948 allowed")
+	}
+	if err := checkWrite(batteryModeReg, []uint16{2}); err != nil {
+		t.Errorf("42256 = 2 refused: %v", err)
 	}
 }
