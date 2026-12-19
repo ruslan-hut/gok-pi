@@ -25,6 +25,27 @@
 //	essprobe -addr 10.0.0.5:502 dump [-json] [-all]
 //	essprobe -addr 10.0.0.5:502 watch [-interval 10s] [-out obs.jsonl] [-duration 24h]
 //	essprobe -addr 10.0.0.5:502 alarms
+//	essprobe -addr 10.0.0.5:502 -unit 0 scan -from 40000 -to 49999 [-block 64] [-pause 50ms] [-out a.tsv]
+//	essprobe -addr 10.0.0.5:502 -unit 0 -device logger scan -from 40000 -to 49999 -skip-known-measurements -out a.tsv
+//
+// scan reads a raw address range with 0x03 and no point table, to find
+// registers the documents do not list. A refused block is split until the
+// refused addresses are isolated, so its readable neighbours are kept; the
+// refused ones are listed as ranges in the header. Every readable register is
+// one line, addr<TAB>raw-hex<TAB>uint16<TAB>int16, in address order, and header
+// lines start with '#', so two scans compare directly:
+//
+//	diff <(grep -v '^#' before.tsv) <(grep -v '^#' after.tsv)
+//
+// To tell a setting from a measurement, take two scans with nothing changed
+// (base1, base2) and one after the change (after); the candidates are the
+// addresses that differ between base2 and after but not between base1 and base2:
+//
+//	diff <(grep -v '^#' base1.tsv) <(grep -v '^#' base2.tsv) | awk '/^[<>]/{print $2}' | sort -u > noisy
+//	diff <(grep -v '^#' base2.tsv) <(grep -v '^#' after.tsv) | awk 'NR==FNR{n[$1];next} /^[<>]/ && !($2 in n)' noisy -
+//
+// -skip-known-measurements leaves out the read-only registers of the -device
+// point table (they are still read, only not printed).
 //
 // Connecting consumes a client slot on the endpoint. If the installation has an
 // EMS of its own and the endpoint permits few concurrent clients, that is not
@@ -37,6 +58,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"io"
 	"os"
 	"os/signal"
 	"syscall"
@@ -55,6 +77,7 @@ Commands:
   dump       read the point table once and print name, raw value and decoded value
   watch      poll telemetry, setpoints and alarms, appending one JSON object per sample
   alarms     read the alarm words and list the alarms currently raised
+  scan       read a raw register range (-from, -to) without a point table, one line per readable register
 
 Devices (-device):
   ess        LUNA2000B cabinet (default)
@@ -83,7 +106,13 @@ func run() error {
 		all      = flag.Bool("all", false, "dump: read every documented register, not just the observation set")
 		interval = flag.Duration("interval", 10*time.Second, "watch: seconds between samples")
 		duration = flag.Duration("duration", 0, "watch: stop after this long (0 runs until interrupted)")
-		out      = flag.String("out", "", "watch: append JSON Lines to this file (stdout if empty)")
+		out      = flag.String("out", "", "watch: append JSON Lines to this file; scan: write to this file (stdout if empty)")
+
+		from     = flag.Uint("from", 40000, "scan: first register address")
+		to       = flag.Uint("to", 49999, "scan: last register address, inclusive")
+		block    = flag.Uint("block", 64, "scan: registers per request, 1..125")
+		pause    = flag.Duration("pause", 50*time.Millisecond, "scan: pause between requests")
+		skipMeas = flag.Bool("skip-known-measurements", false, "scan: leave out read-only registers of the -device point table")
 	)
 
 	flag.Usage = func() {
@@ -144,9 +173,61 @@ func run() error {
 		})
 	case "alarms":
 		return alarms(ctx, r, dev, os.Stdout)
+	case "scan":
+		return runScan(ctx, r, dev, *devName, *from, *to, *block, *pause, *skipMeas, *out)
 	default:
 		flag.Usage()
 
 		return fmt.Errorf("unknown command %q", cmd)
 	}
+}
+
+// runScan validates the scan flags and runs scan to stdout or to -out.
+func runScan(ctx context.Context, r *reader, dev *device, devName string,
+	from, to, block uint, pause time.Duration, skipMeas bool, path string,
+) error {
+	if from > 0xFFFF || to > 0xFFFF {
+		return fmt.Errorf("scan range %d-%d is outside 0-65535", from, to)
+	}
+	if from > to {
+		return fmt.Errorf("-from %d is after -to %d", from, to)
+	}
+	if block == 0 || block > modbus.MaxReadCount {
+		return fmt.Errorf("-block %d out of range 1..%d", block, modbus.MaxReadCount)
+	}
+	if pause < 0 {
+		return fmt.Errorf("-pause %s is negative", pause)
+	}
+
+	opts := scanOptions{
+		from:   uint16(from),
+		to:     uint16(to),
+		block:  uint16(block),
+		pause:  pause,
+		device: devName,
+	}
+	if skipMeas {
+		opts.skip = knownMeasurements(dev)
+		opts.skipNote = "read-only registers of the " + devName + " point table"
+	}
+
+	out := io.Writer(os.Stdout)
+	if path != "" {
+		f, err := os.Create(path)
+		if err != nil {
+			return err
+		}
+		defer func() { _ = f.Close() }()
+		out = f
+	}
+
+	if err := scanRange(ctx, r, out, opts); err != nil {
+		return err
+	}
+
+	if f, ok := out.(*os.File); ok && f != os.Stdout {
+		return f.Close()
+	}
+
+	return nil
 }

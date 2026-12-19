@@ -476,6 +476,7 @@ The logger and the meter (stage 2b):
 ./essprobe -addr 10.0.80.91:502 -unit 0  -device logger watch -interval 10s -out logger.jsonl
 ./essprobe -addr 10.0.80.91:502 -unit 3 -device meter identify   # voltages ≈ 230 / 400 V
 ./essprobe -addr 10.0.80.91:502 -unit 3 -device meter dump
+./essprobe -addr 10.0.80.91:502 -unit 0 -device logger scan -from 40000 -to 49999 -out scan.tsv   # raw range, no point table
 ```
 
 `watch -device logger` correlates the sign of 40507, 40392 and 30014 with the
@@ -503,7 +504,7 @@ shows exactly which address is unsupported, instead of failing the whole block.
 | `battery/driver/huawei/blocks.go` | batching reads into `0x03` requests |
 | `battery/driver/huawei/devicelist.go` | parsing the vendor device-description format |
 | `battery/driver/huawei/driver.go` | read-only `driver.Driver` for the whole array at unit 0, with the grid meter and alarms |
-| `cmd/essprobe/` | read-only field diagnostic for cabinet, logger and meter |
+| `cmd/essprobe/` | read-only field diagnostic for cabinet, logger and meter; `scan` reads raw ranges outside the point tables |
 | `cmd/writeproof/` | stage 3: writes an allowlisted unit-0 register's current value back with `0x06` and `0x10` |
 
 The SmartLogger tables were checked mechanically against the PDF. Every
@@ -635,8 +636,10 @@ alarms (table 3-2), and working status.
    [the incident](#incident-2026-12-18). So writing 41889 does not restore the
    battery working mode, and the register the UI changes for *Maximum
    self-consumption* is not known. `dispatchtest` no longer writes 41889 at the
-   end of a run. Next: find that register by diffing `essprobe dump -all`
-   before and after a mode change in the UI (read-only).
+   end of a run. 2026-12-19: `essprobe dump -all` before and after a UI mode
+   switch differs in no documented register, so the register is outside the
+   point tables; next is `essprobe scan`, see
+   [the search](#battery-working-mode-register-search).
 3. **Keepalive semantics of the 3.0 s timer.** Does it count any request, or only
    dispatch writes? gok's controller sends a setpoint only when it changes, so a
    driver on this path needs its own refresh loop (≤ 1 s) either way. The
@@ -767,8 +770,51 @@ then ESS about 1 kW, grid about 0. Logs on the Pi: `t2-plus10.csv`,
 `t2-after.csv`, `t2-minus10.csv`. Since then `dispatchtest` never writes 41889
 at the end of a run (P-257).
 
-Next step: find the battery working-mode register by diffing `essprobe dump
--all` before and after a mode change in the UI (read-only).
+Next step: find the battery working-mode register, see
+[the search](#battery-working-mode-register-search).
+
+### Battery working-mode register search
+
+2026-12-19: `essprobe dump -all` on unit 0 (logger) and units 5, 6 (cabinets),
+taken before and after switching Battery → *Maximum self-consumption* ↔ *TOU*
+in the web UI, differ in no documented RW register. The register the UI
+changes is outside the point tables (P-257).
+
+Next: `essprobe scan` reads a raw range with `0x03` only, without a point
+table. A block the device refuses is split (halves down to 8, then single
+registers), so readable registers next to refused ones are kept; refused
+addresses go into the header as ranges with the exception. One line per
+readable register, `addr<TAB>raw-hex<TAB>uint16<TAB>int16`, in address order;
+header lines start with `#`. Flags: `-from` (40000), `-to` (49999, inclusive),
+`-block` (64, max 125), `-pause` (50ms between requests, the agent reads the
+same logger), `-out` (file, else stdout), `-skip-known-measurements` (leaves
+out the RO registers of the `-device` table; still read), plus the usual
+`-timeout`/`-retries`. Three requests in a row without an answer stop the
+scan; what was read is written with `# INCOMPLETE`.
+
+Procedure, per unit (0 with `-device logger`, then 5 and 6), nothing else
+changed in between:
+
+```bash
+S="./essprobe -addr 10.0.80.91:502 -unit 0 -device logger scan -from 40000 -to 49999 -skip-known-measurements"
+$S -out base1.tsv; $S -out base2.tsv          # two scans, mode unchanged: what moves by itself
+# switch Battery → TOU in the web UI
+$S -out after.tsv
+# switch back to Maximum self-consumption in the web UI
+$S -out back.tsv
+diff <(grep -v '^#' base1.tsv) <(grep -v '^#' base2.tsv) | awk '/^[<>]/{print $2}' | sort -u > noisy
+diff <(grep -v '^#' base2.tsv) <(grep -v '^#' after.tsv) | awk 'NR==FNR{n[$1];next} /^[<>]/ && !($2 in n)' noisy -
+```
+
+A candidate changes in `after` and returns in `back`. If 40000–49999 shows
+nothing, widen the range (30000–39999 next, then the rest of 0–65535).
+
+Time per unit with the defaults (block 64, pause 50 ms): 157 requests if the
+whole range is readable, about 16 s at 50 ms round trip. A fully refused block
+of 64 costs 79 requests, so a range that is mostly unimplemented takes up to
+about 12 300 requests: about 20 min at 50 ms round trip, longer behind the
+logger (units 5, 6) where each request crosses to the cabinet. The round
+trips on site are not measured yet.
 
 ## Adding control to the driver later
 
